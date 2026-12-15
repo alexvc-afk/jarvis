@@ -8,14 +8,14 @@
   <key>CFBundleExecutable</key><string>Jarvis</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>CFBundleDevelopmentRegion</key><string>es</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
-  <key>NSHumanReadableCopyright</key><string>Jarvis · hecho por Alexander</string>
+  <key>NSHumanReadableCopyright</key><string>Jarvis · hecho por Alexander vc</string>
   <key>NSMicrophoneUsageDescription</key><string>Jarvis usa el micrófono para escucharte cuando le hablas.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Jarvis convierte tu voz en texto para entender lo que le pides.</string>
   <key>NSAppleEventsUsageDescription</key><string>Jarvis controla Música, Spotify y el volumen cuando se lo pides.</string>

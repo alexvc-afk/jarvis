@@ -670,7 +670,7 @@ const Diario = (() => {
     if (/\b(piedra,? papel|piedra papel|rock,? paper|rock paper)\b/.test(t)) return I.Juego("ppt");
     if (/\b(trivia|preguntame algo|hazme una pregunta|pregunta de cultura|quiz me|ask me a question)\b/.test(t)) return I.Juego("trivia");
     if (/\b(adivinanza|adivina adivinador|acertijo|riddle)\b/.test(t)) return I.Juego("adivinanza");
-    if (/\b(dato curioso|datos curiosos|sabias que|cuentame algo interesante|dime algo interesante|fun fact|tell me something interesting|un dato)\b/.test(t)) return I.Juego("dato");
+    { const md = t.match(/\b(?:dato curioso|datos curiosos|sabias que|cuentame algo interesante|dime algo interesante|fun fact|tell me something interesting|un dato)\b(?:.*?\b(?:de|del|de la|de los|de las|sobre|acerca de|about|on)\s+(.+))?/); if (md) return I.Juego("dato", (md[1] || "").trim()); }
     if (/^(?:juguemos|jugamos|vamos a jugar|quiero jugar|lets play|play a game|juega conmigo)(?: (?:algo|un juego|a game))?$/.test(t)) return I.Juego("menu");
     return null;
   }
@@ -1002,6 +1002,20 @@ const Juegos = (() => {
     ["El monte Everest sigue creciendo unos milímetros cada año.", "Mount Everest is still growing a few millimeters every year."],
     ["Una cucharadita de estrella de neutrones pesaría miles de millones de toneladas.", "A teaspoon of neutron star would weigh billions of tons."],
   ];
+  const TEMAS = [
+    [["espacio", "universo", "planeta", "planetas", "astronomia", "estrellas", "space", "universe", "planets", "astronomy"], ["venus", "saturn", "luna", "moon", "jupiter", "sol", "sun", "astronaut", "neutron"]],
+    [["animales", "animal", "animals", "naturaleza", "nature"], ["pulpo", "flamenc", "nutria", "tiburon", "koala", "jirafa", "pinguino", "avestruz", "colibri", "delfin", "cuervo", "estrellas de mar", "oso", "gato", "murcielago", "ballena"]],
+    [["mar", "oceano", "oceanos", "agua", "sea", "ocean", "water"], ["pulpo", "nutria", "tiburon", "delfin", "ballena", "pacifico", "estrellas de mar", "agua", "pinguino"]],
+    [["cuerpo", "cuerpo humano", "humano", "humanos", "body", "human body"], ["huesos", "vertebras"]],
+  ];
+  /** Índices de los datos de ese tema; null si no conozco el tema (o no pidieron tema). */
+  function deTema(tema) {
+    const t = normalizar(tema || "").replace(/^(el|la|los|las) /, "").trim();
+    if (!t) return null;
+    const par = TEMAS.find(([nombres]) => nombres.includes(t) || nombres.some(n => t.startsWith(n)));
+    if (!par) return null;
+    return DATOS.map((d, i) => i).filter(i => { const d = normalizar(DATOS[i][0]); return par[1].some(c => d.includes(c)); });
+  }
   let pendiente = null, ultimoDato = -1;
   const ms = () => ahora().getTime();
   function jugar(tipo, dato, p) {
@@ -1012,7 +1026,7 @@ const Juegos = (() => {
       case "ppt": pendiente = { tipo: "ppt", pregunta: null, hasta: ms() + 60000 }; return e ? "Let's go! Say rock, paper or scissors." : "¡Va! Di piedra, papel o tijera.";
       case "trivia": { const q = aleatorio(TRIVIA); pendiente = { tipo: "trivia", pregunta: q, hasta: ms() + 90000 }; return e ? q.en : q.es; }
       case "adivinanza": { const q = aleatorio(ADIVINANZAS); pendiente = { tipo: "adivinanza", pregunta: q, hasta: ms() + 120000 }; return e ? q.en : q.es; }
-      case "dato": { let i; do { i = Math.floor(Math.random() * DATOS.length); } while (i === ultimoDato && DATOS.length > 1); ultimoDato = i; return e ? DATOS[i][1] : DATOS[i][0]; }
+      case "dato": { const tema = deTema(dato), op = tema && tema.length ? tema : DATOS.map((d, i) => i); let i; do { i = op[Math.floor(Math.random() * op.length)]; } while (i === ultimoDato && op.length > 1); ultimoDato = i; return e ? DATOS[i][1] : DATOS[i][0]; }
       default: return e ? "I can flip a coin, roll a die, play rock paper scissors, give you trivia, riddles or a fun fact. Which one?"
         : "Puedo lanzar una moneda, tirar un dado, jugar piedra, papel o tijera, hacerte trivia, adivinanzas o contarte un dato curioso. ¿Cuál quieres?";
     }
@@ -1053,7 +1067,7 @@ const Juegos = (() => {
     const x = (gano ? G1 : P1)[p.id] || (gano ? ["Bien jugado, señor.", "Well played, sir."] : ["Me temo que gané yo, señor.", "I'm afraid I win, sir."]);
     return e ? x[1] : x[0];
   }
-  return { jugar, responder, cancelar, esperando };
+  return { jugar, responder, cancelar, esperando, deTema };
 })();
 
 const Nucleo = { I, Donde, Control, Dia, Cuando, normalizar, numero, duracion, horaDelDia, analizar, Ingles, Diario, Calculos, Personalidades, Secretos, Comandos, Juegos,

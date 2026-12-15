@@ -5,7 +5,8 @@
 "use strict";
 const NU = window.Nucleo;
 const { I, Dia, Cuando, normalizar, tr, en, Personalidades, Juegos, Comandos, Secretos, Diario } = NU;
-const VERSION = "1.0.0 (Mac)";
+const VERSION = "1.1.0 (Mac)";
+const TERMINOS_VERSION = 1;   // súbelo si los Términos cambian de forma importante: la app los vuelve a pedir
 const INI = window.MAC_INICIO || {};
 
 // ══════ Puente con Swift ══════
@@ -30,6 +31,7 @@ const AJ = Object.assign({
   vozPorIA: {}, tema: "auto", appMensajes: "auto", appMusica: "auto", estilo: "hud", desbloqueadas: [], nombre: "", avatar: false, sencillo: false,
   anunciarLlamadas: false, leerMensajes: false, avisosBateria: false, sonidoIA: true, emergenciaNumero: "911", contactoConfianza: "", clima: true, ciudad: "",
   unidades: "auto", procesador: "auto", pocaMemoria: false, comandos: "[]", iniciarConSesion: false, ciudadCache: null,
+  largoRespuesta: "normal", memoriaCharla: "normal", terminos: 0, terminosFecha: 0,
 }, INI.ajustes || {});
 NU.usarAjustes(AJ);
 const D = Object.assign({ avisos: [], sigId: 100, listas: {}, notas: [], recuerdos: [], gastos: [], lugares: [], rutinas: null }, INI.diario || {});
@@ -38,7 +40,13 @@ function guardar() { clearTimeout(guardarT); guardarT = setTimeout(() => suelto(
 
 // Lo que dice el sistema (se actualiza solo)
 const SIS = { permisos: { microfono: false, voz: false, notificaciones_app: false, calendario: false }, cerebro: { disponible: false, motivo: "" },
-  voces: [], bateria: null, ram: 8, version: "" , ...(INI.sistema || {}) };
+  voces: [], bateria: null, ram: 8, nucleos: 0, modelo: "", version: "" , ...(INI.sistema || {}) };
+const terminosOk = () => (AJ.terminos || 0) >= TERMINOS_VERSION;
+/** Largo de las respuestas y memoria de la charla (lo mismo que en el teléfono). */
+const LARGO = { corta: { frases: "1 frase corta", max: 1 }, normal: { frases: "1 a 3 frases cortas", max: 3 }, larga: { frases: "hasta 6 frases", max: 6 } };
+const TURNOS = { poca: 4, normal: 12, mucha: 24 };
+const largo = () => LARGO[AJ.largoRespuesta] || LARGO.normal;
+const turnosMax = () => TURNOS[AJ.memoriaCharla] || TURNOS.normal;
 async function actualizarSistema() {
   const r = await nativo("sistema", { idioma: AJ.idioma });
   if (r && !r.error) { Object.assign(SIS, r); emitir({ tipo: "permisos", ...SIS.permisos }); }
@@ -47,7 +55,9 @@ async function actualizarSistema() {
 function ajustesJson() {
   const p = Personalidades.actual();
   return Object.assign({}, AJ, { personalidad: p.id, palabra: AJ.palabraPropia || p.id, vozSistema: (AJ.vozPorIA || {})[p.id] || "",
-    secretas: Personalidades.bloqueadas().length, comandos: undefined, vozPorIA: undefined, ciudadCache: undefined });
+    secretas: Personalidades.bloqueadas().length, comandos: undefined, vozPorIA: undefined, ciudadCache: undefined,
+    terminosOk: terminosOk(), terminosVersion: TERMINOS_VERSION,
+    equipo: { ram: SIS.ram || 0, nucleos: SIS.nucleos || 0, modelo: SIS.modelo || "Mac", chip: "", gama: "mac", gamaNombre: "Mac", cerebro: "cerebro_apple", procesador: "apple", hilos: 0, soltar: false, hilosUsados: 0, soltando: false } });
 }
 const avisarAjustes = () => emitir(Object.assign({ tipo: "ajustes" }, ajustesJson()));
 
@@ -175,7 +185,7 @@ function instrucciones(p) {
   const parte = h >= 5 && h <= 11 ? "la mañana" : h <= 18 && h >= 12 ? "la tarde" : "la noche";
   const hoy = DIAS_ES[ya.getDay()] + " " + ya.getDate() + " de " + MESES_ES[ya.getMonth()] + " de " + ya.getFullYear();
   return p.instrucciones + " Te llamas " + p.nombre + ". Eres un asistente de voz dentro de una Mac. Hoy es " + hoy + ". " +
-    "Responde en el idioma en que te hablen (normalmente " + idioma + "), en 1 a 3 frases cortas y naturales para decirse en voz alta: sin listas, sin emojis, sin markdown. " +
+    "Responde en el idioma en que te hablen (normalmente " + idioma + "), en " + largo().frases + " naturales para decirse en voz alta: sin listas, sin emojis, sin markdown. " +
     "No digas tu propio nombre al final. No puedes ver la pantalla ni la cámara, ni crear imágenes: si te lo piden, dilo. Si no sabes algo, dilo con honestidad; no inventes datos." +
     (AJ.nombre ? " El usuario se llama " + AJ.nombre + "; llámalo así de vez en cuando." : " No sabes cómo se llama el usuario: no le inventes un nombre.") +
     " Ahora es de " + parte + " (son las " + h + ":" + String(ya.getMinutes()).padStart(2, "0") + "). Si saludas, saluda según eso.";
@@ -184,8 +194,8 @@ let pedidosCerebro = new Map(), sigCerebro = 1;
 /** Pregunta al cerebro. alFrase recibe cada frase completa en cuanto está (para empezar a hablar antes). */
 async function preguntarCerebro(texto, p, alFrase, sistemaPropio) {
   const h = NU.ahora().getHours(), franja = h >= 5 && h <= 11 ? 0 : h <= 18 && h >= 12 ? 1 : 2;
-  const clave = sistemaPropio ? "suelto-" + Date.now() : [p.id, AJ.idioma, AJ.nombre, franja].join("|");
-  const nueva = clave !== claveCerebro || turnosCerebro >= 10;
+  const clave = sistemaPropio ? "suelto-" + Date.now() : [p.id, AJ.idioma, AJ.nombre, franja, AJ.largoRespuesta].join("|");
+  const nueva = clave !== claveCerebro || turnosCerebro >= turnosMax();
   if (!sistemaPropio) { if (nueva) { claveCerebro = clave; turnosCerebro = 0; } turnosCerebro++; }
   const id = sigCerebro++;
   let dicho = 0;
@@ -351,7 +361,9 @@ async function procesar(texto, alFrase, enRutina = false) {
     case "LeerCamara": return R(tr("En la Mac todavía no leo textos con la cámara, pero si copias el texto te lo leo o te lo resumo: di «resúmelo».", "I can't read text with the camera on the Mac yet, but copy the text and say «summarize it»."), false);
     case "Resumir": return resumir(p, alFrase);
     case "Clima": return R(await clima(i.dia, i.lluvia), AJ.clima && !!AJ.ciudad);
-    case "Juego": return R(Juegos.jugar(i.juego, i.dato, p), true, "juego");
+    case "Juego":
+      if (i.juego === "dato" && i.dato && Juegos.deTema(i.dato) == null && SIS.cerebro.disponible) return charlar(orden !== texto ? orden : texto, p, alFrase);
+      return R(Juegos.jugar(i.juego, i.dato, p), true, "juego");
     case "Charla": return charlar(orden !== texto ? orden : i.texto, p, alFrase);
   }
   return R(NU.noSeT(p), false);
@@ -596,7 +608,8 @@ async function charlar(texto, p, alFrase) {
     if (r.codigo === "seguridad") return R(tr("Prefiero no responder eso.", "I'd rather not answer that."), false);
     if (r.codigo === "contexto") { olvidarCerebro(); return charlar(texto, p, alFrase); }
     if (r.codigo === "idioma") return R(tr("Apple Intelligence todavía no entiende ese idioma.", "Apple Intelligence doesn't support that language yet."), false);
-    return R(tr("Mi cerebro tuvo un problema: " + r.error, "My brain had a problem: " + r.error), false);
+    registro("cerebro: " + r.error);
+    return R(tr("No pude pensar eso ahora. Inténtalo de nuevo en un momento.", "I couldn't think that through right now. Please try again in a moment."), false);
   }
   return R(r.texto || NU.noSeT(p), true, "", { transmitido: !!alFrase });
 }
@@ -605,6 +618,7 @@ async function charlar(texto, p, alFrase) {
 let trabajo = 0, conversando = false, escuchandoAhora = false;
 const Asistente = {
   async atender(texto, porVoz = false) {
+    if (!terminosOk()) return;
     if (/^(prueba|probar|test) (de )?(los |mis )?(oidos|oido|microfono|ears|mic)\b/.test(NU.normalizar(texto))) { emitir({ tipo: "usuario", texto }); return Asistente.probarOidos(); }
     const mio = ++trabajo;
     callar();
@@ -614,7 +628,7 @@ const Asistente = {
     const alFrase = f => { transmitido = true; decir(f); };
     let r;
     try { r = await procesar(texto, alFrase); }
-    catch (e) { console.error(e); r = R(tr("Tuve un problema: ", "I had a problem: ") + e.message, false); }
+    catch (e) { console.error(e); registro("atender: " + (e && e.stack || e)); r = R(tr("Algo salió mal con eso. Inténtalo de nuevo, por favor.", "Something went wrong with that. Please try again."), false); }
     if (mio !== trabajo) return;
     if (r.accion === "desbloqueo") { avisarAjustes(); emitir({ tipo: "desbloqueo", id: AJ.personalidad }); }
     emitir({ tipo: "respuesta", texto: r.texto, ok: r.ok, accion: r.accion });
@@ -706,8 +720,8 @@ window.JarvisNativo = {
   plataforma: "mac",
   estado: () => JSON.stringify({
     version: VERSION, plataforma: "mac", bateria: SIS.bateria, ram: SIS.ram, linterna: false,
-    modulos: { oidos: { nombre: "Oídos: reconocimiento de voz de macOS", mb: 0, listo: !!(SIS.permisos.voz && SIS.permisos.microfono), descargando: false },
-               cerebro_apple: { nombre: "Cerebro: Apple Intelligence (en tu Mac, sin internet)", mb: 0, listo: !!SIS.cerebro.disponible, descargando: false } },
+    modulos: { oidos: { nombre: "Oídos", detalle: "Reconocimiento de voz de macOS", mb: 0, listo: !!(SIS.permisos.voz && SIS.permisos.microfono), descargando: false },
+               cerebro_apple: { nombre: "Cerebro", detalle: "Apple Intelligence · en tu Mac, sin internet", mb: 0, listo: !!SIS.cerebro.disponible, descargando: false } },
     permisos: Object.assign({}, SIS.permisos), ajustes: ajustesJson(),
     cerebro: { archivo: SIS.cerebro.disponible ? "cerebro_apple--apple-intelligence" : "", procesador: "Apple" } }),
   voces: () => JSON.stringify((SIS.voces || []).filter(v => v.idioma && v.idioma.slice(0, 2) === AJ.idioma.slice(0, 2)).map(v => ({ nombre: v.id, pais: v.etiqueta, calidad: v.calidad, enLinea: false }))),
@@ -719,7 +733,10 @@ window.JarvisNativo = {
   sistemaOscuro: () => !matchMedia("(prefers-color-scheme: light)").matches,
   enviar(t) { if (String(t).trim()) Asistente.atender(String(t).trim(), false); },
   escucharUnaVez() { Asistente.escuchar(); },
-  setSiempre(v) { AJ.siempre = !!v; guardar(); suelto("vigilia", { activa: AJ.siempre, palabras: palabrasDespertar(), idioma: AJ.idioma }); },
+  aceptarTerminos() { AJ.terminos = TERMINOS_VERSION; AJ.terminosFecha = Date.now(); guardar(); avisarAjustes();
+    if (AJ.siempre) suelto("vigilia", { activa: true, palabras: palabrasDespertar(), idioma: AJ.idioma }); },
+  salir() { suelto("salir"); },
+  setSiempre(v) { AJ.siempre = !!v; guardar(); if (!terminosOk()) return; suelto("vigilia", { activa: AJ.siempre, palabras: palabrasDespertar(), idioma: AJ.idioma }); },
   detener() { Asistente.detener(); },
   finalizar() { Asistente.detener(); olvidarCerebro(); },
   decir(t) { decir(t).then(() => { if (!hablando) estado("reposo"); }); },
@@ -733,7 +750,8 @@ window.JarvisNativo = {
     else if (k === "palabra") AJ.palabraPropia = val;
     else if (k === "velocidad") AJ.velocidad = +val;
     else AJ[k] = val;
-    if (k === "personalidad" || k === "idioma" || k === "nombre") olvidarCerebro();
+    if (k === "recomendado") { AJ.largoRespuesta = "normal"; AJ.memoriaCharla = "normal"; olvidarCerebro(); guardar(); avisarAjustes(); return; }
+    if (k === "personalidad" || k === "idioma" || k === "nombre" || k === "largoRespuesta" || k === "memoriaCharla") olvidarCerebro();
     if (k === "idioma") actualizarSistema();
     if (k === "iniciarConSesion") suelto("iniciarConSesion", { activo: !!val });
     if (["personalidad", "palabra", "idioma"].includes(k) && AJ.siempre) suelto("vigilia", { activa: true, palabras: palabrasDespertar(), idioma: AJ.idioma });
@@ -767,7 +785,7 @@ window.addEventListener("load", () => {
   try { window.ponerMargenes && window.ponerMargenes(30, 0, 6, 0, 0); } catch (e) {}
   limpiarAvisosViejos();
   actualizarSistema().then(() => { if (window.refrescar) window.refrescar(); if (window.revisarBienvenida) window.revisarBienvenida(); });
-  if (AJ.siempre) suelto("vigilia", { activa: true, palabras: palabrasDespertar(), idioma: AJ.idioma });
+  if (AJ.siempre && terminosOk()) suelto("vigilia", { activa: true, palabras: palabrasDespertar(), idioma: AJ.idioma });
   setInterval(actualizarSistema, 60000);
   arranque();
 });
@@ -778,7 +796,24 @@ function parcheInterfaz() {
   const fila = sel => { const e = document.querySelector(sel); return e ? (e.closest(".fila2") || e) : null; };
   const esconder = e => { if (e) e.style.display = "none"; };
   ["#tLinterna", "[data-accion=brillo]", "[data-accion=vibrar]"].forEach(s => document.querySelectorAll(s).forEach(esconder));
-  ["#selProc", "#txtTraductor", "#bImportar", "#swBurbuja", "#swLlamadas", "#swLeerMsj", "#swBateria"].forEach(s => esconder(fila(s)));
+  ["#selProc", "#txtTraductor", "#bImportar", "#swBurbuja", "#swLlamadas", "#swLeerMsj", "#swBateria", "#selHilos", "#selSoltar"].forEach(s => esconder(fila(s)));
+  const fe = document.querySelector("#filaEquipo b"); if (fe) fe.textContent = "Tu Mac";
+  esconder(document.getElementById("bRecomendado"));
+  const mc = fila("#selMemCharla"); if (mc) { mc.classList.remove("avanzado"); const s = mc.querySelector(".txt span"); if (s) s.textContent = "Cuántas preguntas recuerda antes de empezar de nuevo."; }
+  window.pintarEquipo = function () {
+    const e = document.getElementById("txtEquipo"); if (!e) return;
+    const est = SIS.cerebro.disponible ? "listo" : ({ apagado: "apagado (actívalo en Ajustes del Sistema)", no_compatible: "no disponible en esta Mac", descargando: "descargándose" })[SIS.cerebro.motivo] || "no disponible";
+    e.textContent = (SIS.modelo ? SIS.modelo + " · " : "") + (SIS.ram ? Math.round(SIS.ram) + " GB de RAM" : "") + (SIS.nucleos ? ", " + SIS.nucleos + " núcleos" : "") + ". Apple Intelligence: " + est + ".";
+  };
+  window.cargarLegal = async function () {
+    if (window.cargarLegal.listo) return;
+    const caja = document.getElementById("legalTexto");
+    const r = await nativo("legal");
+    if (r && r.texto) { caja.innerHTML = window.mdAHtml(r.texto); window.cargarLegal.listo = true; }
+    else caja.textContent = "No pude cargar el texto. Cierra y vuelve a abrir Jarvis.";
+  };
+  // La pantalla de Términos pudo abrirse antes de este parche: vuelve a cargar el texto desde la Mac
+  const ter = document.getElementById("terminos"); if (ter && !ter.classList.contains("oculto")) window.cargarLegal();
   for (const id of ["selRecon", "selAppMsj"]) { const e = document.getElementById(id); if (e) { esconder(e); esconder(e.previousElementSibling); if (id === "selAppMsj") esconder(e.nextElementSibling); } }
   const seg = document.getElementById("segVoz"); if (seg) { esconder(seg); esconder(seg.previousElementSibling); }
   const emerg = document.getElementById("txtEmergencia"); if (emerg) { const caja = emerg.closest(".agregar"); esconder(caja && caja.previousElementSibling); esconder(caja); esconder(document.getElementById("notaConfianza")); }
@@ -802,7 +837,7 @@ function parcheInterfaz() {
   // Módulos: sin megas ni "Borrar"
   const pm = window.pintarModulos;
   if (pm) window.pintarModulos = function () { pm(); document.querySelectorAll("#listaModulos .fila2").forEach(f => { f.querySelectorAll("[data-borrar]").forEach(esconder);
-    const s = f.querySelector(".txt span"); if (s) s.textContent = s.textContent.replace(/^0 MB/, "Incluido en macOS"); }); };
+    const s = f.querySelector(".txt span"); if (s) s.textContent = s.textContent.replace(/0[\s\u00a0]MB/, "incluido en macOS"); }); };
   const rf = window.refrescar;
   if (rf) window.refrescar = function () { rf(); const c = document.getElementById("lecCerebro"); if (c) c.textContent = SIS.cerebro.disponible ? "APPLE" : "APAGADO";
     const v = document.getElementById("version"); if (v) v.textContent = "Jarvis para Mac v" + VERSION.replace(" (Mac)", "") + " · gratis y privado"; };

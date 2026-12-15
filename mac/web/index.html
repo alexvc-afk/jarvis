@@ -274,6 +274,19 @@
   #segTema.bloqueado{opacity:.4;pointer-events:none}
   .notaStark{display:none;margin:6px 0 0} [data-estilo=stark] .notaStark,[data-estilo=hud] .notaStark{display:block}
 
+  /* Términos y Privacidad (hay que aceptarlos antes del primer uso) */
+  #terminos{position:fixed;inset:0;z-index:60;background:var(--fondo);display:flex;flex-direction:column;padding:calc(var(--sa-top) + 14px) 16px calc(var(--sa-bottom) + 14px)}
+  #terminos h2{margin:0 0 4px;font-size:20px} #terminos .intro{color:var(--tenue);font-size:14px;font-weight:500;margin:0 0 10px}
+  #legalTexto{flex:1;overflow-y:auto;background:var(--panel);border:1px solid color-mix(in srgb,var(--acento) 25%,transparent);border-radius:14px;padding:4px 14px;font:500 14px/1.5 var(--cuerpo)}
+  #legalTexto h1{font-size:18px;margin:14px 0 6px} #legalTexto h2{font-size:17px;margin:18px 0 6px;color:var(--acento)} #legalTexto h3{font-size:15px;margin:14px 0 4px}
+  #legalTexto p,#legalTexto li{margin:6px 0} #legalTexto table{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}
+  #legalTexto td,#legalTexto th{border:1px solid color-mix(in srgb,var(--tenue) 40%,transparent);padding:5px;vertical-align:top;text-align:left}
+  #terminos label{display:flex;gap:10px;align-items:flex-start;margin:12px 2px 10px;font-size:14.5px;font-weight:600}
+  #terminos input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acento);margin-top:1px}
+  #terminos .botones{display:flex;gap:10px} #terminos .botones .btn{flex:1;padding:13px 10px;font-size:15px}
+  #terminos .btn:disabled{opacity:.45}
+  #terminos label,#terminos label span{font:600 14.5px/1.4 var(--cuerpo);letter-spacing:0;text-transform:none;color:var(--texto)}
+  #terminos.leer label,#terminos.leer #tSalir{display:none}
   /* Ayuda */
   #faq details{border-top:1px solid color-mix(in srgb,var(--acento) 10%,transparent)}
   #faq details:first-child{border-top:0}
@@ -705,7 +718,7 @@
   .rapidos .btn{padding:7px 4px;font-size:12.5px}
   .resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .resumen div{padding:9px;border-radius:12px;background:var(--panel2);border:1px solid var(--linea);text-align:center}
-  .resumen b{display:block;font:700 16px var(--hud);color:var(--acento)}
+  .resumen b{display:block;font:700 24px/1.1 var(--cuerpo);font-variant-numeric:tabular-nums;color:var(--acento)}
   .resumen span{font-size:11.5px;color:var(--tenue)}
 
   /* Mis cosas */
@@ -898,7 +911,7 @@
         <div class="fila2"><div class="txt"><b>Avisos de batería</b><span>«Te queda 15 %» y «ya cargué al 100 %».</span></div><button class="interruptor" id="swBateria" role="switch"></button></div>
         <div class="fila2"><div class="txt"><b>Sonido de cada IA</b><span>Cada una suena distinto cuando empieza a escucharte.</span></div><button class="interruptor" id="swSonido" role="switch"></button></div>
         <label class="etq">EMERGENCIA</label>
-        <div class="agregar" style="margin-top:0"><input type="tel" id="txtEmergencia" class="corto" placeholder="911"><input type="text" id="txtConfianza" placeholder="Contacto de confianza (ej. Mamá)" autocomplete="off"></div>
+        <div class="agregar" style="margin-top:0"><input type="tel" id="txtEmergencia" class="corto" placeholder="911"><input type="text" id="txtConfianza" placeholder="Contacto (ej. Mamá)" autocomplete="off"></div>
         <p class="nota" id="notaConfianza" style="margin:6px 0 0;min-height:17px">Di «emergencia»: te deja listo el número y un mensaje con tu ubicación para tu contacto. Tú tocas llamar y enviar.</p>
         <label class="etq">CLIMA (USA INTERNET)</label>
         <div class="fila2" style="border:0;padding-top:0"><div class="txt"><b>Activar el clima</b><span>Con Open-Meteo, gratis. Ciudad vacía = tu ubicación.</span></div><button class="interruptor" id="swClima" role="switch"></button></div>
@@ -923,6 +936,7 @@
       <div class="tarjeta" id="tarjetaAyuda">
         <h3>Ayuda y preguntas frecuentes <button id="bVerTutorial">Ver tutorial</button></h3>
         <div id="faq"></div>
+        <div class="fila2"><div class="txt"><b>Términos y Privacidad</b><span>Lo que aceptaste al empezar a usar Jarvis.</span></div><button class="btn" id="bVerTerminos">Ver</button></div>
       </div>
 
       <div class="tarjeta">
@@ -950,8 +964,18 @@
       <div class="tarjeta">
         <h3>Módulos</h3>
         <div id="listaModulos"></div>
-        <div class="fila2"><div class="txt"><b>Dónde piensa el cerebro</b><span id="txtProc">Automático: la gráfica en teléfonos potentes y el procesador en los de 4 GB.</span></div>
+        <div class="fila2"><div class="txt"><b>Dónde piensa el cerebro</b><span id="txtProc">Automático: la gráfica en teléfonos potentes y el procesador en los de 3-4 GB.</span></div>
           <select id="selProc" class="sel" style="width:128px"><option value="auto">Automático</option><option value="gpu">Gráfica (GPU)</option><option value="cpu">Procesador (CPU)</option></select></div>
+        <div class="fila2" id="filaEquipo"><div class="txt"><b>Tu teléfono</b><span id="txtEquipo">Midiendo…</span></div>
+          <button class="btn" id="bRecomendado">Usar lo recomendado</button></div>
+        <div class="fila2"><div class="txt"><b>Largo de las respuestas</b><span>Corta responde más rápido; larga explica más.</span></div>
+          <select id="selLargo" class="sel" style="width:128px"><option value="corta">Corta</option><option value="normal">Normal</option><option value="larga">Larga</option></select></div>
+        <div class="fila2 avanzado"><div class="txt"><b>Memoria de la charla</b><span>Cuántas preguntas recuerda. Poca va mejor en teléfonos de 3-4 GB.</span></div>
+          <select id="selMemCharla" class="sel" style="width:128px"><option value="poca">Poca (4)</option><option value="normal">Normal (12)</option><option value="mucha">Mucha (24)</option></select></div>
+        <div class="fila2 avanzado"><div class="txt"><b>Núcleos para pensar</b><span>Solo cuando piensa en el procesador (CPU). Automático elige según tu teléfono.</span></div>
+          <select id="selHilos" class="sel" style="width:128px"><option value="-1">Automático</option><option value="0">Los del motor</option><option value="2">2</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></div>
+        <div class="fila2 avanzado"><div class="txt"><b>Liberar memoria</b><span>Suelta el cerebro tras 3 minutos sin usarlo (la siguiente respuesta tarda un poco más).</span></div>
+          <select id="selSoltar" class="sel" style="width:128px"><option value="auto">Automático</option><option value="si">Sí</option><option value="no">No</option></select></div>
         <div class="fila2"><div class="txt"><b>Traductor sin internet</b><span id="txtTraductor">Inglés ⇄ español (unos 60 MB). Los otros idiomas se bajan solos al usarlos.</span></div><span id="botTraductor"></span></div>
         <div class="fila2 avanzado"><div class="txt"><b>Importar cerebro</b><span>¿Tienes un archivo .litertlm de otro modelo? Cárgalo aquí.</span></div>
           <button class="btn" id="bImportar">Importar</button></div>
@@ -1052,6 +1076,15 @@
   </div>
   <div id="desbloqueo" aria-live="assertive"><div class="rayos"></div><div><div class="candado">🔓 IA SECRETA DESBLOQUEADA</div><b id="desNombre">PANA</b><span id="desTexto"></span></div></div>
 
+  <!-- Términos y Privacidad: se aceptan antes de usar la app -->
+  <div id="terminos" class="oculto" role="dialog" aria-modal="true" aria-labelledby="tTitulo">
+    <h2 id="tTitulo">Términos y Privacidad</h2>
+    <p class="intro" id="tIntro">Antes de empezar, lee y acepta los Términos y Condiciones y la Política de Privacidad de Jarvis.</p>
+    <div id="legalTexto">Cargando…</div>
+    <label><input type="checkbox" id="tCasilla"> <span>He leído y acepto los Términos y Condiciones, incluida la cláusula de arbitraje (Sección 10), y la Política de Privacidad. Tengo al menos 13 años.</span></label>
+    <div class="botones"><button class="btn" id="tSalir">Salir</button><button class="btn lleno" id="tAceptar" disabled>Aceptar y continuar</button></div>
+  </div>
+
   <!-- Bienvenida (primer uso) -->
   <div id="bienvenida" class="oculto">
     <canvas id="mini" width="300" height="300" style="width:130px;height:130px"></canvas>
@@ -1062,7 +1095,7 @@
     <div class="paso" id="paso2"><div class="num">2</div><div class="cuerpo"><b>Descarga los oídos (40 MB)</b><span>Reconocen tu voz sin internet.</span>
       <button class="btn lleno" id="bPaso2">Descargar</button><div class="barra oculto" id="barra2"><i></i></div></div></div>
     <div class="paso" id="paso3"><div class="num">3</div><div class="cuerpo"><b>Cerebro para platicar <small style="color:var(--tenue)">(opcional)</small></b>
-      <span>Sin él, Jarvis maneja tu teléfono; con él, también platica de lo que quieras. En teléfonos con 8 GB o más baja el Cerebro listo (930 MB); si no, el rápido (170 MB).</span>
+      <span>Sin él, Jarvis maneja tu teléfono; con él, también platica de lo que quieras. Te recomendamos el que mejor va en tu teléfono: el rápido (331 MB) en 3-6 GB, el listo (932 MB) en 8 GB y el experto (2.1 GB) en 12 GB o más.</span>
       <button class="btn" id="bPaso3">Descargar</button><div class="barra oculto" id="barra3"><i></i></div></div></div>
     <button id="bListo" disabled>EMPEZAR</button>
   </div>
@@ -1839,6 +1872,7 @@ window.alEvento = ev => {
       if (ev.accion === "sin_cerebro") aviso("Tip: descarga un cerebro en Panel › Módulos para platicar.", 6000);
       break;
     case "descarga": progresoDescarga(ev); break;
+    case "modulos": refrescar(); break;
     case "aviso": aviso(ev.texto, 6000, true); break;
     case "ajustes": E.ajustes = ev; aplicarTema(); pintarAjustes(); ponerModo(modo === "reposo" || modo === "silencio" ? (ev.siempre ? "reposo" : "silencio") : modo, ["reposo","silencio"].includes(modo) ? pistaReposo() : undefined); break;
     case "accion":
@@ -1867,7 +1901,7 @@ function refrescar(){
   $("#lecEnergia").textContent = b.nivel != null ? `${b.nivel}%${b.cargando ? "⚡" : ""}` : "--";
   const m = E.modulos || {};
   $("#lecOidos").textContent = m.oidos && m.oidos.listo ? "LISTOS" : "FALTAN"; $("#lecOidos").className = m.oidos && m.oidos.listo ? "bien" : "mal";
-  $("#lecCerebro").textContent = E.cerebro && E.cerebro.archivo ? ((/1\.7b/i.test(E.cerebro.archivo) ? "1.7B" : /0\.6b/i.test(E.cerebro.archivo) ? "0.6B" : "PROPIO") + (E.cerebro.procesador ? " · " + E.cerebro.procesador : "")) : "NINGUNO";
+  $("#lecCerebro").textContent = E.cerebro && E.cerebro.archivo ? ((/1\.7b/i.test(E.cerebro.archivo) ? "1.7B" : /0\.6b/i.test(E.cerebro.archivo) ? "0.6B" : /4b/i.test(E.cerebro.archivo) ? "4B" : "PROPIO") + (E.cerebro.procesador ? " · " + E.cerebro.procesador : "")) : "NINGUNO";
   $("#lecRam").textContent = E.ram ? E.ram.toFixed(1) + " GB" : "--";
   $("#tLinterna").setAttribute("aria-pressed", String(!!E.linterna));
   $("#version").textContent = `Jarvis v${E.version || "?"} · gratis y sin internet`;
@@ -1886,7 +1920,7 @@ function pintarModulos(){
     else if (x.listo) botones = (enUso || !id.startsWith("cerebro") ? `<span class="ok">✓ Listo</span>` : `<button class="btn" data-usar="${id}">Usar</button>`) + ` <button class="btn peligro" data-borrar="${id}">Borrar</button>`;
     else botones = `<button class="btn lleno" data-bajar="${id}">Descargar</button>`;
     const pct = descargando[id] ?? x.progreso ?? 0;
-    fila.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><div class="txt"><b>${escapar(x.nombre)}</b><span>${x.mb} MB${enUso ? " · en uso" + (E.cerebro && E.cerebro.procesador ? " (" + E.cerebro.procesador + ")" : "") : ""}</span></div>${botones}</div>
+    fila.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><div class="txt"><b>${escapar(x.nombre)}</b><span>${x.detalle ? escapar(x.detalle) + " · " : ""}${x.mb >= 1000 ? (x.mb / 1024).toFixed(1) + "\u00a0GB" : x.mb + "\u00a0MB"}${enUso ? " · en uso" + (E.cerebro && E.cerebro.procesador ? " (" + E.cerebro.procesador + ")" : "") : ""}</span></div>${botones}</div>
       <div class="barra ${x.descargando || descargando[id] != null ? "" : "oculto"}"><i style="width:${Math.max(0,pct)}%"></i></div>`;
     caja.appendChild(fila);
   }
@@ -1896,16 +1930,17 @@ function pintarModulos(){
   caja.querySelectorAll("[data-usar]").forEach(b => b.onclick = () => { N.usarCerebro(b.dataset.usar); refrescar(); aviso("Cerebro cambiado.", 2500); });
 }
 function bajar_(id){
-  if (id === "cerebro_mejor" && E.ram && E.ram < 5.5 && !confirm(`Tu teléfono tiene ${E.ram.toFixed(1)} GB de RAM. El Cerebro listo va mejor con 6 GB o más y puede ir lento. ¿Descargarlo igual?`)) return;
+  const minimo = {cerebro_mejor:5, cerebro_experto:7}[id];
+  if (minimo && E.ram && E.ram < minimo && !confirm(`Tu teléfono tiene ${E.ram.toFixed(1)} GB de RAM. Este cerebro necesita más memoria: puede ir muy lento o cerrarse. ¿Descargarlo igual?`)) return;
   descargando[id] = 0; N.descargar(id); pintarModulos(); pintarBienvenida();
 }
 function progresoDescarga(ev){
   if (ev.fin){ delete descargando[ev.modulo]; aviso(ev.mensaje, 4000, !ev.listo); refrescar(); revisarBienvenida(); return; }
   descargando[ev.modulo] = ev.progreso;
   document.querySelectorAll(`[data-cancelar="${ev.modulo}"]`).forEach(b => { const i = b.closest(".fila2").querySelector(".barra i"); if (i) i.style.width = Math.max(0, ev.progreso) + "%"; });
-  const mapa = {oidos:"#barra2", cerebro_ligero:"#barra3", cerebro_mejor:"#barra3"};
+  const mapa = {oidos:"#barra2", cerebro_ligero:"#barra3", cerebro_mejor:"#barra3", cerebro_experto:"#barra3"};
   if (mapa[ev.modulo]){ const bb = $(mapa[ev.modulo]); bb.classList.remove("oculto"); bb.querySelector("i").style.width = Math.max(0, ev.progreso) + "%"; }
-  const btn = ev.modulo === "oidos" ? $("#bPaso2") : (ev.modulo === "cerebro_ligero" || ev.modulo === "cerebro_mejor") ? $("#bPaso3") : null;
+  const btn = ev.modulo === "oidos" ? $("#bPaso2") : String(ev.modulo).startsWith("cerebro") ? $("#bPaso3") : null;
   if (btn) btn.textContent = ev.progreso >= 0 ? `Descargando… ${ev.progreso}%` : `Descargando… ${ev.mb || 0} MB`;
 }
 $("#bImportar").onclick = () => N.importarCerebro();
@@ -2222,7 +2257,7 @@ function pintarCosas(){
       ls[k].map((c, i) => `<div class="cosa"><button class="marca" data-lista="${escapar(k)}" data-i="${i}" title="Listo"></button><div class="txt">${escapar(c)}</div></div>`).join("")).join("")
       || '<p class="vacia">Sin listas todavía. Di «agrega leche a la lista del súper» o escribe abajo.</p>';
     const opciones = ["compras", ...Object.keys(ls).filter(k => k !== "compras")].map(k => `<option value="${escapar(k)}">${escapar(k === "compras" ? "Súper" : k === "pendientes" ? "Pendientes" : k)}</option>`).join("") + '<option value="__nueva">+ Lista nueva…</option>';
-    html += `<div class="agregar"><input type="text" id="cosaNueva" placeholder="Agregar (ej. leche, pan)" autocomplete="off"><select id="cosaLista" class="sel" style="width:120px">${opciones}</select><button class="btn lleno" id="cosaAgregar">+</button></div>`;
+    html += `<div class="agregar"><input type="text" id="cosaNueva" placeholder="Ej. leche" autocomplete="off"><select id="cosaLista" class="sel" style="width:120px">${opciones}</select><button class="btn lleno" id="cosaAgregar">+</button></div>`;
   } else if (pestCosas === "gastos"){
     const ini = new Date(); ini.setDate(1); ini.setHours(0,0,0,0);
     const l = D.gastos || [], mes = l.filter(g => g.t >= ini.getTime()).reduce((a, g) => a + (+g.monto || 0), 0);
@@ -2275,7 +2310,7 @@ function pintarRutinas(){
       <small>Pasos (uno por línea):</small>
       <textarea data-r="${i}" data-campo="pasos">${escapar((r.pasos || []).join("\n"))}</textarea>
       <div class="rpie">${permBT ? `<select class="sel" data-r="${i}" data-campo="bt"><option value="">Sin Bluetooth</option>${(btCache || []).map(d => `<option ${d === r.bt ? "selected" : ""} value="${escapar(d)}">🚗 Al conectar: ${escapar(d)}</option>`).join("")}</select>`
-        : `<button class="btn" data-permiso-bt>🚗 Activar con Bluetooth…</button>`}<button class="btn" data-probar="${i}">▶ Probar</button></div></div>`).join("")
+        : `<button class="btn" data-permiso-bt>🚗 Bluetooth…</button>`}<button class="btn" data-probar="${i}">▶ Probar</button></div></div>`).join("")
     : '<p class="vacia">Sin rutinas. Toca «+ Nueva».</p>';
   caja.querySelectorAll("[data-campo]").forEach(el => {
     const ev = el.tagName === "BUTTON" ? "click" : "input";
@@ -2322,9 +2357,30 @@ function revisarConfianza(){
 $("#txtCiudad").onchange = e => ajustar("ciudad", e.target.value.trim());
 document.querySelectorAll("#segUnidades button").forEach(b => b.onclick = () => ajustar("unidades", b.dataset.v));
 $("#selProc").onchange = e => { ajustar("procesador", e.target.value); aviso("Listo: el cerebro se cargará así en tu próxima pregunta.", 2500); };
+$("#selLargo").onchange = e => { ajustar("largoRespuesta", e.target.value); aviso("Listo: así contestará desde la próxima pregunta.", 2500); };
+$("#selMemCharla").onchange = e => ajustar("memoriaCharla", e.target.value);
+$("#selHilos").onchange = e => { ajustar("cerebroHilos", e.target.value); aviso("Listo: el cerebro se cargará así en tu próxima pregunta.", 2500); };
+$("#selSoltar").onchange = e => ajustar("soltarCerebro", e.target.value);
+$("#bRecomendado").onclick = () => {
+  const q = aj().equipo || {};
+  N.ajuste("recomendado", "si");
+  const m = (E.modulos || {})[q.cerebro];
+  if (m && m.listo) N.usarCerebro(q.cerebro);
+  refrescar();
+  aviso(m && !m.listo ? `Ajustes listos. Para lo mejor en tu teléfono descarga: ${m.nombre}.` : "Listo: cerebro ajustado para tu teléfono.", 5000);
+};
+const NOMBRE_CEREBRO = {cerebro_ligero:"Cerebro rápido", cerebro_mejor:"Cerebro listo", cerebro_experto:"Cerebro experto"};
+function pintarEquipo(){
+  const q = aj().equipo; if (!q || !$("#txtEquipo")) return;
+  const proc = q.procesador === "cpu" ? "en el procesador" : "en la gráfica si se puede";
+  $("#txtEquipo").textContent = `${q.modelo ? q.modelo + " · " : ""}${q.ram.toFixed(1)} GB de RAM, ${q.nucleos} núcleos (${q.gamaNombre}). Recomendado: ${NOMBRE_CEREBRO[q.cerebro] || q.cerebro}, ${proc}.`;
+}
 function pintarTu(){
   const a = aj();
   if ($("#selProc") && document.activeElement !== $("#selProc")) $("#selProc").value = a.procesador || "auto";
+  for (const [sel, v] of [["#selLargo", a.largoRespuesta || "normal"], ["#selMemCharla", a.memoriaCharla || "normal"], ["#selHilos", String(a.cerebroHilos ?? -1)], ["#selSoltar", a.soltarCerebro || "auto"]])
+    if ($(sel) && document.activeElement !== $(sel)) $(sel).value = v;
+  pintarEquipo();
   calidadInicial();
   for (const [id, k] of Object.entries(SWITCHES)) $("#" + id).setAttribute("aria-checked", String(!!a[k]));
   const poner = (sel, v) => { const e = $(sel); if (e && document.activeElement !== e) e.value = v || ""; };
@@ -2380,14 +2436,57 @@ function revisarBienvenida(){ E = est(); pintarBienvenida(); }
 $("#bPaso1").onclick = () => N.pedirPermiso("microfono");
 $("#bPaso2").onclick = () => bajar_("oidos");
 $("#bPaso3").onclick = () => bajar_(cerebroInicial());
-function cerebroInicial(){ return (E.ram && E.ram >= 7) ? "cerebro_mejor" : "cerebro_ligero"; }
+function cerebroInicial(){ const r = aj().equipo && aj().equipo.cerebro; return (r && (E.modulos || {})[r]) ? r : (E.ram && E.ram >= 7) ? "cerebro_mejor" : "cerebro_ligero"; }
 $("#bListo").onclick = () => { guardado.poner("jarvis_bienvenida", true); $("#bienvenida").classList.add("oculto"); refrescar();
   if (!guardado.leer("jarvis_tutorial8", false)) setTimeout(abrirTutorial, 400);
   N.decir({pana:"¡Listo, chamo! Di Jarvis cuando me necesites."}[aj().personalidad] || "Todos los sistemas en línea. Di Jarvis cuando me necesites."); };
 
+/* ══════ Términos y Privacidad ══════ */
+function mdAHtml(md){
+  const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const linea = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const out = []; let lista = false, tabla = null;
+  const cerrar = () => { if (lista){ out.push("</ul>"); lista = false; } if (tabla){ out.push("<table>" + tabla.join("") + "</table>"); tabla = null; } };
+  for (const l of md.split("\n")){
+    let m;
+    if ((m = l.match(/^(#{1,3}) (.*)/))){ cerrar(); out.push(`<h${m[1].length}>${linea(m[2])}</h${m[1].length}>`); }
+    else if (/^\|/.test(l)){ if (/^\|[\s|:-]+\|$/.test(l)) continue; if (lista){ out.push("</ul>"); lista = false; }
+      const celdas = l.replace(/^\||\|$/g, "").split("|"); const t = tabla ? "td" : "th"; tabla = tabla || [];
+      tabla.push("<tr>" + celdas.map(c => `<${t}>${linea(c.trim())}</${t}>`).join("") + "</tr>"); }
+    else if ((m = l.match(/^- (.*)/))){ if (tabla) cerrar(); if (!lista){ out.push("<ul>"); lista = true; } out.push(`<li>${linea(m[1])}</li>`); }
+    else if (l.trim() === "") cerrar();
+    else { cerrar(); out.push(`<p>${linea(l)}</p>`); }
+  }
+  cerrar(); return out.join("");
+}
+async function cargarLegal(){
+  if (cargarLegal.listo) return;
+  try { const r = await fetch("legal.md"); $("#legalTexto").innerHTML = mdAHtml(await r.text()); cargarLegal.listo = true; }
+  catch(e){ $("#legalTexto").textContent = "No pude cargar el texto. Cierra y vuelve a abrir la app."; }
+}
+function terminosAceptados(){ return window.JarvisNativo ? !!aj().terminosOk : guardado.leer("jarvis_terminos", false); }
+function mostrarTerminos(soloLeer){
+  $("#terminos").classList.toggle("leer", !!soloLeer);
+  $("#tIntro").textContent = soloLeer ? "Esto es lo que aceptaste al empezar a usar Jarvis." : "Antes de empezar, lee y acepta los Términos y Condiciones y la Política de Privacidad de Jarvis.";
+  $("#tAceptar").textContent = soloLeer ? "Cerrar" : "Aceptar y continuar";
+  $("#tAceptar").disabled = !soloLeer && !$("#tCasilla").checked;
+  $("#terminos").classList.remove("oculto"); cargarLegal();
+}
+$("#tCasilla").onchange = e => { $("#tAceptar").disabled = !e.target.checked; };
+$("#tSalir").onclick = () => { if (window.JarvisNativo) N.salir(); };
+$("#tAceptar").onclick = () => {
+  $("#terminos").classList.add("oculto");
+  if ($("#terminos").classList.contains("leer")) return;
+  if (window.JarvisNativo) N.aceptarTerminos(); else guardado.poner("jarvis_terminos", true);
+  refrescar();
+  if (!guardado.leer("jarvis_bienvenida", false)) { $("#bienvenida").classList.remove("oculto"); pintarBienvenida(); }
+};
+$("#bVerTerminos").onclick = () => mostrarTerminos(true);
+
 /* ══════ Arranque ══════ */
 aplicarTema(); construirCaracteres(); cargarChat(); refrescar(); tic(); cargarComandos(); pintarFAQ(); cargarDiario(); aplicarSencillo();
-if (!guardado.leer("jarvis_bienvenida", false)) { $("#bienvenida").classList.remove("oculto"); pintarBienvenida(); }
+if (!terminosAceptados()) mostrarTerminos(false);
+else if (!guardado.leer("jarvis_bienvenida", false)) { $("#bienvenida").classList.remove("oculto"); pintarBienvenida(); }
 else if (!guardado.leer("jarvis_tutorial8", false)) setTimeout(abrirTutorial, 600);     // con la 0.8 hay cosas nuevas: se muestra una vez más
 setInterval(() => { if (pestana === "pPanel") refrescar(); }, 15000);
 
@@ -2398,12 +2497,13 @@ function crearSimulador(){
   const emitir = (o, ms=60) => setTimeout(() => window.alEvento && window.alEvento(o), ms);
   return {
     estado: () => JSON.stringify({version:"0.1.0 (simulador)", bateria:{nivel:83, cargando:true}, ram:3.6, linterna:s.linterna,
-      modulos:{oidos:{nombre:"Oídos (reconocimiento de voz offline)", mb:40, listo:s.oidos, descargando:false},
-               cerebro_ligero:{nombre:"Cerebro rápido (Qwen3 0.6B)", mb:170, listo:!!s.cerebro, descargando:false},
-               cerebro_mejor:{nombre:"Cerebro listo (Qwen3 1.7B · recomendado en S22 o más nuevo)", mb:930, listo:false, descargando:false},
-               voz:{nombre:"Voz neuronal (Kokoro)", mb:100, listo:false, descargando:false}},
+      modulos:{oidos:{nombre:"Oídos", detalle:"Reconocimiento de voz sin internet", mb:40, listo:s.oidos, descargando:false},
+               cerebro_ligero:{nombre:"Cerebro rápido", detalle:"Qwen3 0.6B · para cualquier teléfono", mb:331, listo:!!s.cerebro, descargando:false},
+               cerebro_mejor:{nombre:"Cerebro listo", detalle:"Qwen3 1.7B · para 8 GB o más", mb:932, listo:false, descargando:false},
+               cerebro_experto:{nombre:"Cerebro experto", detalle:"Qwen3 4B · para 12 GB o más", mb:2168, listo:false, descargando:false},
+               voz:{nombre:"Voz neuronal", detalle:"Kokoro · voz más natural", mb:100, listo:false, descargando:false}},
       permisos:{microfono:s.mic, leer_notificaciones:false, burbuja:false, brillo:false, contactos:false, bateria:false, notificaciones_app:true},
-      ajustes:Object.assign({palabra: s.aj.palabraPropia || s.aj.personalidad, idioma:"es-US", reconocimiento:"auto", palabraPropia:""}, s.aj), cerebro:{archivo:s.cerebro}}),
+      ajustes:Object.assign({palabra: s.aj.palabraPropia || s.aj.personalidad, idioma:"es-US", reconocimiento:"auto", palabraPropia:"", equipo:{ram:3.6, nucleos:8, gama:"basica", gamaNombre:"gama básica", cerebro:"cerebro_ligero", procesador:"cpu", hilos:4, modelo:"Simulador"}}, s.aj), cerebro:{archivo:s.cerebro}}),
     voces: () => JSON.stringify([{nombre:"es-us-x-esd-network", pais:"US", calidad:400, enLinea:true},{nombre:"es-us-x-esc-local", pais:"US", calidad:300, enLinea:false}]),
     saludar(){}, tema(){}, comandos: () => JSON.stringify(s.cmds || []), guardarComandos: j => { s.cmds = JSON.parse(j); },
     probarContacto: n => JSON.stringify(/mam|pap/i.test(n) ? {ok:true, nombre: /mam/i.test(n) ? "Mamá ❤️" : "Papá", final:"4417"} : {ok:false, motivo:"no"}), sistemaOscuro: () => !matchMedia("(prefers-color-scheme: light)").matches,

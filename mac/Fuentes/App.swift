@@ -213,6 +213,12 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             ventana.appearance = t == "claro" ? NSAppearance(named: .aqua) : NSAppearance(named: .darkAqua)
             return [:]
         case "registro": anota("JS: " + a.texto("texto")); return [:]
+        case "salir": NSApp.terminate(nil); return [:]
+        case "legal":
+            // Los Términos y la Política de Privacidad (web/legal.md) leídos aquí: la página no puede usar fetch con archivos locales
+            guard let url = Bundle.main.url(forResource: "legal", withExtension: "md", subdirectory: "web"),
+                  let texto = try? String(contentsOf: url, encoding: .utf8) else { return ["error": "sin texto"] }
+            return ["texto": texto]
         case "sistema": return await sistema()
         case "hablar":
             await voz.hablar(texto: a.texto("texto"), idioma: a.texto("idioma", "es-US"), femenina: a.si("femenina"), tono: a.numero("tono", 1), ritmo: a.numero("ritmo", 1), vozId: a.texto("voz"))
@@ -263,9 +269,20 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                          "notificaciones_app": false, "calendario": calendario.permitido()],
             "cerebro": ["disponible": disp, "motivo": motivo],
             "voces": Voz.lista(),
-            "ram": Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824]
+            "ram": Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824,
+            "nucleos": ProcessInfo.processInfo.activeProcessorCount,
+            "modelo": Self.chip()]
         if let b = Sistema.bateria() { r["bateria"] = ["nivel": b.0, "cargando": b.1] }
         return r
+    }
+    /// El chip de la Mac, como "Mac con Apple M3" (vacío si no se sabe).
+    static func chip() -> String {
+        var largo = 0
+        guard sysctlbyname("machdep.cpu.brand_string", nil, &largo, nil, 0) == 0, largo > 1 else { return "" }
+        var buf = [CChar](repeating: 0, count: largo)
+        guard sysctlbyname("machdep.cpu.brand_string", &buf, &largo, nil, 0) == 0 else { return "" }
+        let nombre = String(cString: buf).trimmingCharacters(in: .whitespaces)
+        return nombre.isEmpty ? "" : "Mac con " + nombre
     }
     @MainActor func sistema() async -> [String: Any] {
         var r = sistemaRapido()
