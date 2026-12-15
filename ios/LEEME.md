@@ -32,3 +32,9 @@ Pruebas (con Node): `node ios/pruebas/ios.test.js` y `node ios/pruebas/ios.test.
 - `web/` — la interfaz (la misma de Android), `nucleo.js` (la lógica compartida), `ios.js` (el puente con Swift) y `legal.md` (Términos y Privacidad).
 
 Autor: Alexander vc.
+
+## Instalar en tu iPhone con Xcode
+
+1. Arma `ios/Frameworks/llama.xcframework` con las dos copias de `llama.framework` (iPhone y simulador) o quita ese framework del proyecto.
+2. Abre `ios/Jarvis.xcodeproj`, elige tu equipo (tu Apple ID) en Signing & Capabilities y cambia el identificador si ya está ocupado.
+3. Conecta el iPhone, activa el Modo de desarrollador y dale ▶︎. En el iPhone: Ajustes › General › VPN y gestión de dispositivos › Confiar.

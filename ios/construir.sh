@@ -33,6 +33,7 @@ fi
 echo "== avisos del compilador: $(grep -c "warning:" build/compilar-$DESTINO.log || true)"
 echo "== compilado en $(( $(date +%s) - inicio )) s"
 ditto --noextattr --norsrc Info.plist "$T/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleSupportedPlatforms array" -c "Add :CFBundleSupportedPlatforms:0 string $([ "$DESTINO" = iphone ] && echo iPhoneOS || echo iPhoneSimulator)" "$T/Info.plist"
 ditto --noextattr --norsrc web "$T/web"
 ditto --noextattr --norsrc Icono "$T"
 printf 'APPL????' > "$T/PkgInfo"
