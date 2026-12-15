@@ -10,9 +10,14 @@ Asistente de voz para Android (y una versión para Mac) que funciona **sin inter
 
 ## Descargar
 
-Baja el APK más reciente en [Releases](../../releases). Requiere Android 9 o más nuevo, con procesador de 64 bits (arm64).
+- **Android:** baja el APK más reciente en [Releases](../../releases). Requiere Android 9 o más nuevo, con procesador de 64 bits (arm64).
+- **Mac:** baja `Jarvis-Mac-….zip` en [Releases](../../releases) (Mac con chip Apple y macOS 26 o más nuevo). La primera vez ábrela con clic derecho › Abrir.
 
 ## Compilar
+
+Mac: `bash mac/construir.sh` (necesita las Command Line Tools de Apple). Pruebas: `node mac/pruebas/mac.test.js`.
+
+Android:
 
 ```bash
 cd android
