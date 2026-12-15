@@ -1,0 +1,304 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Jarvis para macOS · interfaz de escritorio
+   La estructura es la de una app nativa de macOS (Tahoe):
+   · barra lateral de vidrio que flota, con los botones de la ventana adentro (Finder, Música, Ajustes del Sistema)
+   · barra de herramientas con el título y los botones agrupados en una cápsula de vidrio
+   · la conversación como inspector a la derecha, con burbujas y campo de cápsula (Mensajes)
+   · los controles en una cápsula flotante (FaceTime, Música)
+   · el Panel como Ajustes del Sistema: categorías con íconos de colores y cajas agrupadas
+   Encima, cada estilo pone su ambiente: «macOS» (nativo), «Casco» (el visor del casco) y «Taller» (el taller holográfico).
+   Solo se activa en la Mac con la ventana ancha ([data-escritorio]); si la achicas, vuelve el diseño de teléfono.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+[data-plataforma=mac]{
+  --riel:236px; --registro:clamp(330px,30vw,410px); --barraH:52px; --ambar:#ffb547;
+  --sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  --sfd:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --vidrio:color-mix(in srgb,var(--panel) 58%,transparent);
+  --borde-vidrio:color-mix(in srgb,var(--texto) 12%,transparent);
+  --brillo:inset 0 1px 0 color-mix(in srgb,#fff 13%,transparent);
+  --relleno:color-mix(in srgb,var(--texto) 6%,transparent);
+  --relleno2:color-mix(in srgb,var(--texto) 11%,transparent);
+  --separador:color-mix(in srgb,var(--texto) 10%,transparent)}
+html[data-plataforma=mac]{background:transparent!important}
+
+/* ══════ Esqueleto: barra lateral · barra de herramientas + escenario · inspector ══════ */
+html[data-escritorio] body{display:grid;height:100vh;margin:0;
+  grid-template-columns:calc(var(--riel) + 8px) minmax(0,1fr) var(--registro);
+  grid-template-rows:var(--barraH) minmax(0,1fr);
+  grid-template-areas:"riel cab insp" "riel voz insp"}
+html[data-escritorio] main{display:contents}
+html[data-escritorio] #pVoz{grid-area:voz;position:relative;inset:auto;display:flex!important;flex-direction:column;min-height:0;padding:0 26px 16px;animation:none}
+html[data-escritorio] #pChat{grid-area:insp;position:relative;inset:auto;display:flex!important;flex-direction:column;min-height:0;animation:none;padding:0;z-index:3}
+html[data-escritorio] #pPanel{grid-area:2/2/3/4;position:relative;inset:auto;z-index:8;overflow-y:auto;animation:none;
+  padding:6px max(28px,calc((100% - 700px)/2)) 40px}
+html[data-escritorio] #pPanel.oculto{display:none!important}
+html[data-escritorio][data-vista=panel] header{grid-column:2/4}
+html[data-escritorio] #aviso{left:calc(var(--riel) + 32px);right:calc(var(--registro) + 24px);bottom:96px}
+html[data-escritorio] #bienvenida > *,html[data-escritorio] #tutorial > *{width:100%;max-width:470px;margin-left:auto;margin-right:auto}
+
+/* ══════ Barra lateral flotante ══════ */
+#riel{display:none}
+html[data-escritorio] #riel{grid-area:riel;display:flex;flex-direction:column;gap:1px;min-height:0;margin:8px 0 8px 8px;padding:42px 10px 10px;
+  border-radius:18px;overflow-y:auto;scrollbar-width:none;position:relative;z-index:6;
+  background:var(--vidrio);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);
+  border:1px solid var(--borde-vidrio);box-shadow:0 14px 34px -14px rgba(0,0,0,.5),var(--brillo)}
+#riel::-webkit-scrollbar{display:none}
+.rielBuscar{display:flex;align-items:center;gap:6px;height:28px;margin:0 2px 6px;padding:0 10px;border-radius:999px;flex:none;
+  background:var(--relleno);border:1px solid var(--separador);color:var(--tenue)}
+.rielBuscar:focus-within{border-color:color-mix(in srgb,var(--acento) 60%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acento) 22%,transparent)}
+.rielBuscar svg{width:13px;height:13px;flex:none}
+.rielBuscar input{all:unset;flex:1;min-width:0;font:400 13px var(--sf);color:var(--texto)}
+.rielBuscar input::placeholder{color:var(--tenue)}
+.rielTitulo{flex:none;font:700 11px/1 var(--sf);color:var(--tenue);padding:12px 10px 5px;letter-spacing:0;text-transform:none}
+html[data-escritorio] nav.pestanas{position:static;inset:auto;transform:none;width:auto;margin:0;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:0;
+  border:0;background:none;box-shadow:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;clip-path:none}
+html[data-escritorio] nav.pestanas::before,html[data-escritorio] nav.pestanas::after{display:none}
+/* Cada fila de la barra lateral */
+.itemRiel,html[data-escritorio] .pestana{display:flex;align-items:center;gap:9px;width:100%;height:30px;flex:none;padding:0 9px;border-radius:8px!important;
+  font:500 13px/1 var(--sf)!important;letter-spacing:0!important;text-transform:none!important;color:var(--texto)!important;text-align:left;justify-content:flex-start;
+  border:0!important;background:none;box-shadow:none!important;clip-path:none!important;text-shadow:none!important;cursor:default}
+html[data-escritorio] .pestana::before,html[data-escritorio] .pestana::after{display:none!important}
+html[data-escritorio] .pestana svg{width:16px;height:16px;color:var(--acento);flex:none}
+.itemRiel:hover,html[data-escritorio] .pestana:hover{background:var(--relleno)}
+html[data-escritorio] .pestana[aria-selected="true"],.itemRiel[aria-current="true"]{background:color-mix(in srgb,var(--acento) 20%,transparent)!important}
+html[data-escritorio] .pestana kbd,.itemRiel kbd{margin-left:auto;font:500 11px var(--sf);color:var(--tenue)}
+/* Las inteligencias, como las etiquetas de colores del Finder */
+#rielIAs{display:flex;flex-direction:column;gap:1px}
+#rielIAs .itemRiel i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+#rielIAs .itemRiel small{margin-left:auto;font:500 10.5px var(--sf);color:var(--tenue);font-variant-numeric:tabular-nums}
+#rielIAs .itemRiel[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 22%,transparent)!important}
+/* Secciones del Panel, como Ajustes del Sistema */
+#rielPanelCaja{display:none}
+html[data-vista=panel] #rielPanelCaja{display:block}
+#rielPanel{display:flex;flex-direction:column;gap:1px}
+.cuad{width:20px;height:20px;border-radius:6px;background:var(--f);display:grid;place-items:center;flex:none;
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.25)}
+.cuad svg{width:13px;height:13px;color:#fff;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* Estado al pie */
+#rielEstado{margin-top:auto;flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 8px 2px;border-top:1px solid var(--separador)}
+#rielEstado .f{display:flex;align-items:center;gap:7px;font:500 11.5px/1.2 var(--sf);color:var(--tenue)}
+#rielEstado .f i{width:7px;height:7px;border-radius:50%;background:var(--tenue);flex:none}
+#rielEstado .f i.bien{background:var(--verde)} #rielEstado .f i.mal{background:var(--rojo)}
+#rielEstado .f b{margin-left:auto;font-weight:600;color:var(--texto);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+#rielEstado .atajo{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:4px;padding:6px;border-radius:8px;background:var(--relleno);font:500 11.5px var(--sf);color:var(--texto)}
+#rielEstado kbd{font:600 11px var(--sf);padding:1px 6px;border-radius:5px;background:var(--relleno2);border:1px solid var(--separador);color:var(--texto)}
+
+/* ══════ Barra de herramientas ══════ */
+html[data-escritorio] header{grid-area:cab;display:flex;align-items:center;gap:12px;height:var(--barraH);min-width:0;padding:0 12px 0 20px;
+  position:relative;z-index:9;background:none!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+html[data-escritorio] header::before,html[data-escritorio] header::after{display:none!important}
+html[data-escritorio] header .anillo{display:none}
+html[data-escritorio] header .titulo{min-width:0}
+html[data-escritorio] header .titulo b{white-space:nowrap}
+.grupoHerr{display:flex;align-items:center;gap:2px;flex:none}
+html[data-escritorio] .grupoHerr{padding:3px;border-radius:999px;background:var(--vidrio);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid var(--borde-vidrio);box-shadow:0 8px 20px -12px rgba(0,0,0,.55),var(--brillo)}
+html[data-escritorio] .grupoHerr button{display:grid;place-items:center;width:36px;height:30px;padding:0;border-radius:999px!important;color:var(--texto)!important;
+  background:none!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+html[data-escritorio] .grupoHerr button:hover{background:var(--relleno2)!important}
+html[data-escritorio] .grupoHerr button svg{width:17px;height:17px}
+html[data-escritorio] .grupoHerr .sep{width:1px;height:16px;background:var(--separador);margin:0 2px}
+html[data-escritorio][data-vista=panel] #btnPanelRapido{background:color-mix(in srgb,var(--acento) 26%,transparent)!important;color:var(--acento)!important}
+html:not([data-escritorio]) .grupoHerr .soloEscritorio{display:none}
+
+/* ══════ Escenario de voz ══════ */
+html[data-escritorio] .cima{padding:2px 2px 0}
+html[data-escritorio] .escenario{width:100%;position:relative;flex:1;min-height:0}
+html[data-escritorio] .transcripcion{width:min(640px,100%);margin:6px auto 0;border-radius:20px}
+html[data-escritorio] .pie{width:min(640px,100%);margin:10px auto 0;display:flex;flex-direction:column;align-items:center;gap:10px}
+/* Controles en una cápsula flotante */
+html[data-escritorio] .controles{display:inline-flex;gap:6px;padding:6px;border-radius:999px;
+  background:var(--vidrio);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+  border:1px solid var(--borde-vidrio);box-shadow:0 16px 36px -18px rgba(0,0,0,.65),var(--brillo)}
+html[data-escritorio] .ctl{flex-direction:row;gap:0;min-width:0}
+html[data-escritorio] .ctl span{display:none}
+html[data-escritorio] .ctl i{width:42px;height:42px}
+html[data-escritorio] .ctl i svg{width:19px;height:19px}
+
+/* ══════ Inspector: la conversación, como Mensajes ══════ */
+html[data-escritorio] #pChat{background:var(--vidrio);-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);border-left:1px solid var(--borde-vidrio)}
+html[data-escritorio] #pChat::before{display:none!important}
+.insCab{display:none}
+html[data-escritorio] .insCab{flex:none;height:var(--barraH);display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--separador)}
+.insCab .av{width:28px;height:28px;border-radius:50%;flex:none;background:radial-gradient(circle at 50% 45%,#fff 0 9%,var(--acento) 34%,color-mix(in srgb,var(--acento) 28%,#000) 74%);
+  box-shadow:0 0 12px color-mix(in srgb,var(--acento) 45%,transparent)}
+.insCab b{display:block;font:600 13px/1.2 var(--sf);color:var(--texto)}
+.insCab span{display:block;font:400 11px/1.25 var(--sf);color:var(--tenue)}
+html[data-escritorio] #chat{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 8px;gap:6px}
+html[data-escritorio] .msg{max-width:82%;padding:7px 12px 6px;border-radius:18px!important;font:400 13.5px/1.38 var(--sf);clip-path:none!important}
+html[data-escritorio] .msg.tu{border-bottom-right-radius:6px!important}
+html[data-escritorio] .msg.jarvis{border-bottom-left-radius:6px!important}
+html[data-escritorio] .msg .hora{font:400 10px var(--sf)}
+/* Sugerencias en una sola fila que se desliza */
+html[data-escritorio] #rapidas{flex:none;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px 14px 2px;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 12px calc(100% - 26px),transparent);mask:linear-gradient(90deg,transparent,#000 12px calc(100% - 26px),transparent)}
+html[data-escritorio] #rapidas::-webkit-scrollbar{display:none}
+html[data-escritorio] #rapidas .chip{flex:none;height:26px;padding:0 11px;border-radius:999px!important;font:500 12px var(--sf)!important;letter-spacing:0!important;text-transform:none!important;clip-path:none!important}
+/* Campo de cápsula con el micrófono adentro */
+html[data-escritorio] .entrada{flex:none;display:flex;align-items:center;gap:4px;margin:8px 12px 12px;padding:3px;border-radius:20px;
+  background:var(--relleno);border:1px solid var(--separador);clip-path:none}
+html[data-escritorio] .entrada:focus-within{border-color:color-mix(in srgb,var(--acento) 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acento) 18%,transparent)}
+html[data-escritorio] #entrada{flex:1;min-width:0;height:30px;padding:0 6px;border:0!important;background:transparent!important;box-shadow:none!important;outline:none;
+  border-radius:0!important;clip-path:none!important;font:400 13.5px var(--sf)!important;letter-spacing:0!important;color:var(--texto)}
+html[data-escritorio] .entrada .redondo{width:30px;height:30px;min-width:0;border-radius:50%!important;box-shadow:none!important;clip-path:none!important;border:0!important}
+html[data-escritorio] .entrada .redondo::before,html[data-escritorio] .entrada .redondo::after{display:none!important}
+html[data-escritorio] .entrada #mic{background:none!important;color:var(--tenue)!important}
+html[data-escritorio] .entrada #mic:hover{color:var(--acento)!important}
+html[data-escritorio] .entrada #enviar{background:var(--acento)!important;color:var(--sobre)!important}
+html[data-escritorio] .entrada .redondo svg{width:16px;height:16px}
+
+/* ══════ Panel, como Ajustes del Sistema ══════ */
+html[data-escritorio] #pPanel{background:color-mix(in srgb,var(--fondo) 82%,transparent);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
+html[data-escritorio] #pPanel #saltos{display:none}
+html[data-escritorio] #pPanel .tarjeta{margin:0 0 18px}
+html[data-escritorio] #pPanel .fila2{padding:10px 0;border-top:1px solid var(--separador)}
+html[data-escritorio] #pPanel .fila2:first-of-type{border-top:0}
+html[data-escritorio] #pPanel .fila2 .txt b{font:500 13px/1.3 var(--sf)}
+html[data-escritorio] #pPanel .fila2 .txt span{font:400 11.5px/1.35 var(--sf);color:var(--tenue)}
+html[data-escritorio] #pPanel .nota{font:400 11.5px/1.4 var(--sf)}
+html[data-escritorio] #pPanel .etq{display:block;font:600 11px/1 var(--sf)!important;letter-spacing:0!important;text-transform:none;color:var(--tenue);margin:14px 0 6px}
+/* Interruptores de macOS */
+html[data-escritorio] .interruptor{width:38px;height:22px;border-radius:11px!important;background:var(--relleno2)!important;border:0!important;clip-path:none!important;
+  box-shadow:inset 0 0 0 1px var(--separador)!important}
+html[data-escritorio] .interruptor::after{top:2px;left:2px;width:18px;height:18px;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.35)!important;clip-path:none!important}
+html[data-escritorio] .interruptor[aria-checked="true"]{background:var(--acento)!important;box-shadow:none!important}
+html[data-escritorio] .interruptor[aria-checked="true"]::after{left:18px}
+/* Controles segmentados de macOS */
+html[data-escritorio] #pPanel .seg,html[data-escritorio] #pPanel .pest2{display:flex;gap:2px;padding:2px;border-radius:9px!important;background:var(--relleno2)!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+html[data-escritorio] #pPanel .seg button,html[data-escritorio] #pPanel .pest2 button{flex:1;height:24px;padding:0 8px;border-radius:7px!important;font:500 12.5px var(--sf)!important;letter-spacing:0!important;
+  text-transform:none!important;color:var(--texto)!important;background:none!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+html[data-escritorio] #pPanel .seg button[aria-pressed="true"],html[data-escritorio] #pPanel .pest2 button[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--texto) 22%,transparent)!important;box-shadow:0 1px 2px rgba(0,0,0,.25)!important}
+/* Botones de cápsula y campos */
+html[data-escritorio] #pPanel .btn,html[data-escritorio] #pPanel .tarjeta h3 button{height:26px;padding:0 13px;border-radius:999px!important;font:500 12.5px var(--sf)!important;letter-spacing:0!important;
+  text-transform:none!important;background:var(--relleno2)!important;border:0!important;color:var(--texto)!important;box-shadow:none!important;clip-path:none!important}
+html[data-escritorio] #pPanel .btn.lleno{background:var(--acento)!important;color:var(--sobre)!important}
+html[data-escritorio] #pPanel input[type=text],html[data-escritorio] #pPanel input[type=tel],html[data-escritorio] #pPanel input[type=number],html[data-escritorio] #pPanel select,html[data-escritorio] #pPanel textarea{
+  border-radius:7px!important;font:400 13px var(--sf)!important;letter-spacing:0;background:var(--relleno)!important;border:1px solid var(--separador)!important;box-shadow:none!important;clip-path:none!important;color:var(--texto)}
+html[data-escritorio] #pPanel input:focus,html[data-escritorio] #pPanel select:focus,html[data-escritorio] #pPanel textarea:focus{outline:none;border-color:color-mix(in srgb,var(--acento) 60%,transparent)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--acento) 22%,transparent)!important}
+html[data-escritorio] #pPanel .estilos button{border-radius:12px}
+
+/* ══════ Lecturas alrededor del holograma (Casco y Taller) ══════ */
+#datosHolo{display:none}
+[data-escritorio]:not([data-estilo=clasico]) #datosHolo{display:block;position:absolute;inset:0;pointer-events:none;z-index:1}
+.dato{position:absolute;min-width:150px;font:600 10px/1.35 var(--mono,monospace);letter-spacing:.08em;color:var(--tenue);text-transform:uppercase}
+.dato b{display:block;font:700 13px/1.2 var(--mono,monospace);letter-spacing:.04em;color:var(--texto);margin-top:3px}
+.dato .barra{height:3px;margin-top:6px;background:color-mix(in srgb,var(--acento) 18%,transparent);overflow:hidden}
+.dato .barra i{display:block;height:100%;width:0;background:var(--acento);box-shadow:0 0 8px var(--acento);transition:width .15s}
+.dato::after{content:"";position:absolute;width:70px;height:1px;background:linear-gradient(90deg,var(--acento),transparent);top:50%}
+.dato.d1{top:10%;left:1%}  .dato.d1::after{left:100%;transform-origin:left;transform:rotate(18deg)}
+.dato.d2{top:10%;right:1%;text-align:right} .dato.d2::after{right:100%;transform-origin:right;transform:rotate(-18deg);background:linear-gradient(270deg,var(--acento),transparent)}
+.dato.d3{bottom:16%;left:1%} .dato.d3::after{left:100%;transform-origin:left;transform:rotate(-16deg)}
+.dato.d4{bottom:16%;right:1%;text-align:right} .dato.d4::after{right:100%;transform-origin:right;transform:rotate(16deg);background:linear-gradient(270deg,var(--acento),transparent)}
+/* En el estilo macOS, las lecturas son widgets como los del escritorio de la Mac */
+#widgetsMac{display:none}
+html[data-escritorio][data-estilo=clasico] #widgetsMac{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:4px auto 0;width:min(640px,100%)}
+.widget{flex:1;min-width:120px;max-width:150px;padding:10px 12px;border-radius:16px;background:var(--vidrio);border:1px solid var(--borde-vidrio);
+  -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 24px -16px rgba(0,0,0,.6),var(--brillo)}
+.widget span{display:block;font:600 10.5px/1 var(--sf);color:var(--tenue)}
+.widget b{display:block;margin-top:6px;font:600 15px/1.1 var(--sfd);color:var(--texto);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.widget .barra{height:4px;margin-top:8px;border-radius:2px;background:var(--relleno2);overflow:hidden}
+.widget .barra i{display:block;height:100%;width:0;border-radius:2px;background:var(--acento);transition:width .2s}
+
+/* ══════ Arranque (como cuando el traje se enciende) ══════ */
+#arranqueMac{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(3,6,10,.92);cursor:pointer;transition:opacity .5s}
+#arranqueMac.fuera{opacity:0;pointer-events:none}
+#arranqueMac .caja{display:flex;flex-direction:column;align-items:center;gap:22px}
+#arranqueMac .aros{position:relative;width:150px;height:150px}
+#arranqueMac .aros i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--acento);border-right-color:var(--acento);animation:girar 1.6s linear infinite}
+#arranqueMac .aros i:nth-child(2){inset:16px;border-top-color:transparent;border-left-color:var(--acento);border-bottom-color:var(--acento);animation-duration:2.3s;animation-direction:reverse;opacity:.75}
+#arranqueMac .aros i:nth-child(3){inset:36px;border:1px dashed color-mix(in srgb,var(--acento) 70%,transparent);animation-duration:6s}
+#arranqueMac .aros b{position:absolute;inset:58px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,var(--acento) 40%,transparent 72%);box-shadow:0 0 40px var(--acento);animation:latido 1.2s ease-in-out infinite}
+#arranqueMac h1{margin:0;font:800 18px/1 var(--hud);letter-spacing:.42em;color:var(--acento);text-shadow:0 0 18px var(--acento)}
+#arranqueMac ol{list-style:none;margin:0;padding:0;font:500 12px/1.9 "JetBrains Mono",ui-monospace,monospace;color:#9fb3c8;min-width:360px}
+#arranqueMac li{opacity:0;transform:translateX(-6px);transition:all .25s}
+#arranqueMac li.ya{opacity:1;transform:none}
+#arranqueMac li em{font-style:normal;float:right;color:var(--verde)} #arranqueMac li em.no{color:var(--ambar)}
+@keyframes latido{50%{transform:scale(1.12)}}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+/* ════════ Estilo «macOS»: vidrio real de la Mac y letra del sistema ════════ */
+[data-plataforma=mac][data-estilo=clasico]{--cuerpo:var(--sf)}
+[data-plataforma=mac][data-estilo=clasico] body{background:color-mix(in srgb,var(--fondo) 45%,transparent)}
+[data-plataforma=mac][data-estilo=clasico] body::before{opacity:.6}
+html[data-escritorio][data-estilo=clasico] header .titulo b{font:700 15px/1.15 var(--sfd)!important;letter-spacing:.02em!important;color:var(--texto)!important;text-shadow:none!important}
+html[data-escritorio][data-estilo=clasico] header .titulo span{font:500 11px var(--sf)!important;letter-spacing:0!important}
+html[data-escritorio][data-estilo=clasico] .reloj b{font:600 40px/1 ui-rounded,var(--sfd)!important;letter-spacing:0!important;color:var(--texto)!important;text-shadow:none!important}
+html[data-escritorio][data-estilo=clasico] .reloj span{font:500 12px var(--sf)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-escritorio][data-estilo=clasico] .transcripcion{background:var(--vidrio)!important;border:1px solid var(--borde-vidrio)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 14px 30px -18px rgba(0,0,0,.6),var(--brillo)!important}
+html[data-escritorio][data-estilo=clasico] .ctl i{background:var(--relleno2)!important;border:0!important;box-shadow:none!important;color:var(--texto)!important}
+html[data-escritorio][data-estilo=clasico] .ctl.activo i{background:var(--acento)!important;color:var(--sobre)!important}
+html[data-escritorio][data-estilo=clasico] .ctl.apagado i{background:color-mix(in srgb,var(--rojo) 20%,transparent)!important;color:var(--rojo)!important}
+html[data-escritorio][data-estilo=clasico] .ctl.rojo i{background:#ff453a!important;color:#fff!important}
+html[data-escritorio][data-estilo=clasico] .msg.tu{background:var(--acento)!important;color:var(--sobre)!important;box-shadow:none!important;border:0!important}
+html[data-escritorio][data-estilo=clasico] .msg.jarvis{background:var(--relleno2)!important;border:0!important;box-shadow:none!important}
+html[data-escritorio][data-estilo=clasico] #rapidas .chip{background:var(--relleno)!important;border:1px solid var(--separador)!important;color:var(--texto)!important;box-shadow:none!important}
+html[data-escritorio][data-estilo=clasico] #pPanel .tarjeta{background:var(--relleno)!important;border:1px solid var(--separador)!important;border-radius:12px!important;padding:12px 14px!important;box-shadow:none!important}
+html[data-escritorio][data-estilo=clasico] #pPanel .tarjeta h3{font:700 13px/1.2 var(--sf)!important;letter-spacing:0!important;text-transform:none!important;color:var(--texto)!important;margin:0 0 8px!important}
+html[data-escritorio][data-estilo=clasico] .chip-estado{font-family:var(--sf)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-escritorio][data-estilo=clasico] #arranqueMac{background:color-mix(in srgb,var(--fondo) 80%,transparent);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+html[data-escritorio][data-estilo=clasico] #arranqueMac h1{font:700 22px/1 var(--sfd);letter-spacing:.12em;text-shadow:none}
+
+/* ════════ Estilo «Casco»: el visor del casco por dentro ════════ */
+[data-plataforma=mac][data-estilo=hud]{--vidrio:linear-gradient(180deg,color-mix(in srgb,var(--acento) 7%,rgba(6,10,15,.62)),rgba(6,10,15,.55));--borde-vidrio:var(--linea)}
+[data-plataforma=mac][data-estilo=hud] body{background:radial-gradient(120% 70% at 55% 40%,color-mix(in srgb,var(--acento) 16%,transparent),transparent 65%),rgba(4,7,11,.86)}
+[data-plataforma=mac][data-estilo=hud] body::before{display:none}
+html[data-escritorio][data-estilo=hud] .rielTitulo{font:700 9px/1 var(--hud);letter-spacing:.24em;text-transform:uppercase;padding-top:14px}
+html[data-escritorio][data-estilo=hud] .insCab b{font:700 12px/1.2 var(--hud);letter-spacing:.18em;color:var(--ambar)}
+html[data-escritorio][data-estilo=hud] .grupoHerr button svg{color:var(--acento)}
+/* Arcos curvos a los lados de la vista, como la visión periférica del casco */
+html[data-escritorio][data-estilo=hud] .escenario::before,html[data-escritorio][data-estilo=hud] .escenario::after{content:"";position:absolute;top:2%;bottom:2%;width:46%;pointer-events:none;border-radius:50%;
+  border:1.5px solid transparent;opacity:.7}
+html[data-escritorio][data-estilo=hud] .escenario::before{left:-6%;border-left-color:var(--acento);filter:drop-shadow(0 0 6px var(--acento));
+  -webkit-mask:linear-gradient(180deg,transparent 4%,#000 22% 78%,transparent 96%);mask:linear-gradient(180deg,transparent 4%,#000 22% 78%,transparent 96%)}
+html[data-escritorio][data-estilo=hud] .escenario::after{right:-6%;border-right-color:var(--ambar);filter:drop-shadow(0 0 6px var(--ambar));
+  -webkit-mask:linear-gradient(180deg,transparent 4%,#000 22% 78%,transparent 96%);mask:linear-gradient(180deg,transparent 4%,#000 22% 78%,transparent 96%)}
+html[data-escritorio][data-estilo=hud] #pVoz::before{content:"";position:absolute;left:8%;right:8%;top:46%;height:1px;pointer-events:none;opacity:.35;
+  background:linear-gradient(90deg,transparent,var(--acento) 18%,transparent 40% 60%,var(--ambar) 82%,transparent)}
+html[data-escritorio][data-estilo=hud] .dato{color:color-mix(in srgb,var(--ambar) 80%,#fff)}
+html[data-escritorio][data-estilo=hud] .dato.d2::after,html[data-escritorio][data-estilo=hud] .dato.d4::after{background:linear-gradient(270deg,var(--ambar),transparent)}
+html[data-escritorio][data-estilo=hud] .dato.d2 .barra i,html[data-escritorio][data-estilo=hud] .dato.d4 .barra i{background:var(--ambar);box-shadow:0 0 8px var(--ambar)}
+html[data-escritorio][data-estilo=hud] #pPanel{background:rgba(5,8,12,.9)}
+
+/* ════════ Estilo «Taller»: el taller holográfico ════════ */
+[data-plataforma=mac][data-estilo=stark]{--vidrio:linear-gradient(180deg,color-mix(in srgb,var(--acento) 9%,rgba(2,9,12,.72)),rgba(2,9,12,.62));--borde-vidrio:var(--linea)}
+[data-plataforma=mac][data-estilo=stark] body{background-color:rgba(2,7,10,.9)}
+html[data-escritorio][data-estilo=stark] .rielTitulo{font:700 9px/1 var(--hud);letter-spacing:.24em;text-transform:uppercase;padding-top:14px}
+html[data-escritorio][data-estilo=stark] body{perspective:1800px}
+/* El inspector flota en el aire, un poco girado hacia ti */
+html[data-escritorio][data-estilo=stark] #pChat{transform:rotateY(-5deg);transform-origin:100% 50%;margin:8px 8px 8px 0;border:1px solid var(--linea);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--acento) 10%,transparent),0 30px 60px -30px color-mix(in srgb,var(--acento) 60%,transparent);
+  clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+html[data-escritorio][data-estilo=stark] .insCab b{font:700 12px/1.2 var(--hud);letter-spacing:.18em}
+/* Proyector: un haz de luz que sube desde la mesa y una cuadrícula en el piso */
+html[data-escritorio][data-estilo=stark] #pVoz::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-4%;height:42%;pointer-events:none;z-index:0;opacity:.55;
+  background:linear-gradient(var(--trazo) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,var(--trazo) 1px,transparent 1px) 0 0/34px 100%;
+  transform:perspective(420px) rotateX(64deg);transform-origin:50% 100%;
+  -webkit-mask:radial-gradient(60% 90% at 50% 100%,#000 30%,transparent 75%);mask:radial-gradient(60% 90% at 50% 100%,#000 30%,transparent 75%)}
+html[data-escritorio][data-estilo=stark] .escenario::before{content:"";position:absolute;left:50%;top:auto;right:auto;bottom:-8%;width:70%;height:96%;transform:translateX(-50%);pointer-events:none;z-index:0;
+  background:linear-gradient(0deg,color-mix(in srgb,var(--acento) 30%,transparent),transparent 85%);clip-path:polygon(44% 100%,56% 100%,100% 0,0 0);opacity:.35;mix-blend-mode:screen}
+html[data-escritorio][data-estilo=stark] .escenario::after{display:none}
+html[data-escritorio][data-estilo=stark] #orbe,html[data-escritorio][data-estilo=stark] .placa{position:relative;z-index:1}
+html[data-escritorio][data-estilo=stark] .dato{padding:8px 10px;border:1px solid var(--linea);background:rgba(2,9,12,.55);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+html[data-escritorio][data-estilo=stark] .dato.d1,html[data-escritorio][data-estilo=stark] .dato.d3{transform:perspective(700px) rotateY(16deg)}
+html[data-escritorio][data-estilo=stark] .dato.d2,html[data-escritorio][data-estilo=stark] .dato.d4{transform:perspective(700px) rotateY(-16deg)}
+html[data-escritorio][data-estilo=stark] .dato::after{display:none}
+html[data-escritorio][data-estilo=stark] #pPanel{background:rgba(2,7,10,.92)}
+
+/* La ventana angosta vuelve al diseño de teléfono */
+[data-plataforma=mac]:not([data-escritorio]) #datosHolo{display:none}
+html:not([data-escritorio]) .pestana kbd{display:none}
+html[data-escritorio],html[data-escritorio] body{overflow:clip}
+
+/* Ajustes finos */
+.rielBuscar input,.rielBuscar input::placeholder{text-transform:none!important;letter-spacing:0!important;font:400 13px var(--sf)!important}
+header .grupoHerr{order:10}
+html[data-escritorio] header .titulo{order:0;flex:1;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center;gap:2px;text-align:left}
+html[data-escritorio] header .esp{display:none}
+html[data-escritorio] header .titulo span{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font:500 11px/1.2 var(--sf)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-escritorio][data-vista=panel] #pChat{visibility:hidden}
+html[data-escritorio] header .titulo b{order:0} html[data-escritorio] header .titulo span{order:1;color:var(--tenue)!important;opacity:1!important}

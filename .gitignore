@@ -1,0 +1,21 @@
+# Compilación
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+captures/
+# Propio de cada Mac
+local.properties
+.DS_Store
+.idea/
+*.iml
+# ¡La llave de firma y su contraseña NUNCA van a git!
+firma.properties
+*.jks
+*.keystore
+*.nosync/
+*.tgz
+*.tar.gz
+*.litertlm
+*.onnx
