@@ -5,7 +5,7 @@
 "use strict";
 const NU = window.Nucleo;
 const { I, Dia, Cuando, normalizar, tr, en, Personalidades, Juegos, Comandos, Secretos, Diario } = NU;
-const VERSION = "1.1.0 (Mac)";
+const VERSION = "1.2.0 (Mac)";
 const TERMINOS_VERSION = 1;   // súbelo si los Términos cambian de forma importante: la app los vuelve a pedir
 const INI = window.MAC_INICIO || {};
 
@@ -32,6 +32,7 @@ const AJ = Object.assign({
   anunciarLlamadas: false, leerMensajes: false, avisosBateria: false, sonidoIA: true, emergenciaNumero: "911", contactoConfianza: "", clima: true, ciudad: "",
   unidades: "auto", procesador: "auto", pocaMemoria: false, comandos: "[]", iniciarConSesion: false, ciudadCache: null,
   largoRespuesta: "normal", memoriaCharla: "normal", terminos: 0, terminosFecha: 0,
+  cerebro: "auto", cerebroAntes: "auto",          // "auto" · "cerebro_apple" · un cerebro local · "ninguno" (apagado)
 }, INI.ajustes || {});
 NU.usarAjustes(AJ);
 const D = Object.assign({ avisos: [], sigId: 100, listas: {}, notas: [], recuerdos: [], gastos: [], lugares: [], rutinas: null }, INI.diario || {});
@@ -40,7 +41,31 @@ function guardar() { clearTimeout(guardarT); guardarT = setTimeout(() => suelto(
 
 // Lo que dice el sistema (se actualiza solo)
 const SIS = { permisos: { microfono: false, voz: false, notificaciones_app: false, calendario: false }, cerebro: { disponible: false, motivo: "" },
-  voces: [], bateria: null, ram: 8, nucleos: 0, modelo: "", version: "" , ...(INI.sistema || {}) };
+  locales: { modelos: [], motor: false }, voces: [], bateria: null, ram: 8, nucleos: 0, modelo: "", version: "" , ...(INI.sistema || {}) };
+/** Cerebros locales (Qwen3 con llama.cpp: sirven en Intel y en chip M) y cuál se usa. Igual que en el iPhone, más el interruptor para apagarlo. */
+const modelosLocales = () => (SIS.locales && SIS.locales.modelos) || [];
+const localListo = id => modelosLocales().some(m => m.id === id && m.listo);
+const cerebroApagado = () => AJ.cerebro === "ninguno";
+/** El cerebro que se usa: el elegido si está listo; si no, Apple Intelligence; si no, el local más grande que quepa. Vacío = solo comandos. */
+function cerebroActivo() {
+  const e = AJ.cerebro;
+  if (e === "ninguno") return "";
+  if (e === "cerebro_apple" && SIS.cerebro.disponible) return "cerebro_apple";
+  if (e && e !== "auto" && localListo(e)) return e;
+  if (SIS.cerebro.disponible) return "cerebro_apple";
+  const ram = SIS.ram || 8;
+  const l = modelosLocales().filter(m => m.listo).sort((a, b) => b.mb - a.mb);
+  return (l.find(m => ram >= (m.ramMinima || 0)) || l[0] || {}).id || "";
+}
+const hayCerebro = () => !!cerebroActivo();
+/** Enciende o apaga el cerebro (apagado: solo comandos y libera la memoria). */
+function ponerCerebro(encender) {
+  if (encender) AJ.cerebro = AJ.cerebroAntes && AJ.cerebroAntes !== "ninguno" ? AJ.cerebroAntes : "auto";
+  else { if (AJ.cerebro !== "ninguno") AJ.cerebroAntes = AJ.cerebro; AJ.cerebro = "ninguno"; suelto("cerebroSoltar"); }
+  olvidarCerebro(); guardar(); avisarAjustes();
+  try { window.refrescar && window.refrescar(); } catch (e) {}
+  try { pintarRiel(); } catch (e) {}
+}
 const terminosOk = () => (AJ.terminos || 0) >= TERMINOS_VERSION;
 /** Largo de las respuestas y memoria de la charla (lo mismo que en el teléfono). */
 const LARGO = { corta: { frases: "1 frase corta", max: 1 }, normal: { frases: "1 a 3 frases cortas", max: 3 }, larga: { frases: "hasta 6 frases", max: 6 } };
@@ -208,7 +233,10 @@ async function preguntarCerebro(texto, p, alFrase, sistemaPropio) {
     dicho += hasta;
   };
   pedidosCerebro.set(id, t => partir(limpiarRespuesta(t), false));
-  const r = await nativo("cerebro", { id, texto, sistema: sistemaPropio || instrucciones(p), clave: sistemaPropio ? clave : claveCerebro, nueva: !!sistemaPropio || nueva });
+  const activo = cerebroActivo();
+  const tokens = { corta: 120, normal: 320, larga: 640 }[AJ.largoRespuesta] || 320;
+  const r = await nativo("cerebro", { id, texto, sistema: sistemaPropio || instrucciones(p), clave: sistemaPropio ? clave : claveCerebro, nueva: !!sistemaPropio || nueva,
+    motor: activo === "cerebro_apple" ? "apple" : "local", preferido: activo, tokens });
   pedidosCerebro.delete(id);
   if (r.error) return { error: r.error, codigo: r.codigo };
   const final = limpiarRespuesta(r.texto || "");
@@ -221,9 +249,25 @@ function limpiarRespuesta(t) {
 const olvidarCerebro = () => { claveCerebro = ""; turnosCerebro = 0; suelto("cerebroOlvidar"); };
 function sinCerebro() {
   const m = SIS.cerebro.motivo;
+  if (cerebroApagado()) return tr("Tengo el cerebro apagado, así que solo hago comandos. Para platicar, dime «enciende tu cerebro» o actívalo en Panel › Cerebro.", "My brain is off, so I only do commands. To chat, say «turn on your brain» or switch it on in Panel › Brain.");
+  if (SIS.locales && SIS.locales.motor && (m === "intel" || m === "macos_viejo" || m === "no_compatible"))
+    return tr("Para platicar de todo necesito un cerebro. " + (m === "intel" ? "Esta Mac es Intel y no tiene Apple Intelligence, pero " : "") + "puedes bajar un cerebro local en Panel › Cerebro: el «rápido» pesa unos 400 MB y funciona sin internet. Mientras tanto hago todos mis comandos.",
+      "To chat about anything I need a brain. " + (m === "intel" ? "This Intel Mac has no Apple Intelligence, but " : "") + "you can download a local brain in Panel › Brain: the «fast» one is about 400 MB and works offline. Meanwhile I do all my commands.");
   if (m === "apagado") return tr("Para platicar uso Apple Intelligence, pero está apagado. Actívalo en Ajustes del Sistema › Apple Intelligence y Siri.", "I chat using Apple Intelligence, but it's off. Turn it on in System Settings › Apple Intelligence & Siri.");
   if (m === "descargando") return tr("Apple Intelligence todavía se está descargando en tu Mac. En un rato ya podemos platicar.", "Apple Intelligence is still downloading on your Mac. We can chat soon.");
+  if (m === "intel") return tr("Esta Mac tiene procesador Intel, y Apple Intelligence solo existe en las Mac con chip M. Aquí no puedo platicar de cualquier tema, pero sí hago todos mis comandos: alarmas, recordatorios, listas, notas, cuentas, música, clima, juegos y más. Di «qué puedes hacer».",
+    "This Mac has an Intel processor, and Apple Intelligence only exists on Macs with an M chip. I can't chat about anything here, but I do all my commands: alarms, reminders, lists, notes, math, music, weather, games and more. Say «what can you do».");
+  if (m === "macos_viejo") return tr("Para platicar de todo uso Apple Intelligence, que necesita macOS 26 o más nuevo. Actualiza la Mac y listo; mientras tanto hago todos mis comandos.", "To chat about anything I use Apple Intelligence, which needs macOS 26 or newer. Update your Mac; meanwhile I do all my commands.");
   return tr("Para platicar de todo necesito Apple Intelligence, y no está disponible en esta Mac.", "To chat about anything I need Apple Intelligence, and it's not available on this Mac.");
+}
+/** Nombre corto del cerebro para la barra lateral, los widgets y el arranque */
+function nombreCerebro() {
+  const a = cerebroActivo();
+  if (a === "cerebro_apple") return "Apple Intelligence";
+  if (a) { const m = modelosLocales().find(x => x.id === a); return m ? m.nombre : tr("Cerebro local", "Local brain"); }
+  if (cerebroApagado()) return tr("Apagado", "Off");
+  if (["intel", "macos_viejo", "no_compatible"].includes(SIS.cerebro.motivo)) return tr("Solo comandos", "Commands only");
+  return ({ apagado: tr("Apagado", "Off"), descargando: tr("Descargando", "Downloading") })[SIS.cerebro.motivo] || tr("No disponible", "Unavailable");
 }
 
 // ══════ Clima (Open-Meteo, gratis) ══════
@@ -307,7 +351,8 @@ async function procesar(texto, alFrase, enRutina = false) {
     case "Musica": { const r = await nativo("musica", { control: i.control, app: AJ.appMusica }); if (r.error) return R(tr("No encontré una app de música abierta. Abre Música o Spotify.", "I couldn't find a music app. Open Music or Spotify."), false);
       return R({ PAUSA: tr("Pausado.", "Paused."), SEGUIR: tr("Dale.", "Playing."), SIGUIENTE: tr("Siguiente.", "Next."), ANTERIOR: tr("Anterior.", "Previous.") }[i.control], true, "musica"); }
     case "Notificaciones": return R(SOLO_TELEFONO(), false);
-    case "Ayuda": return R(tr(AYUDA, AYUDA_EN));
+    case "Ayuda": { const sinIA = !hayCerebro();
+      return R(sinIA ? tr(AYUDA.replace(" Y gracias a Apple Intelligence platicamos de lo que quieras.", ""), AYUDA_EN.replace(" And with Apple Intelligence we can chat about anything.", "")) : tr(AYUDA, AYUDA_EN)); }
     case "Silenciar": AJ.siempre = false; guardar(); suelto("vigilia", { activa: false }); return R(tr("Me quedo en silencio. Pulsa Opción y Espacio cuando me necesites.", "Going quiet. Press Option and Space when you need me."), true, "silenciar");
     case "Olvidar": olvidarCerebro(); return R(tr("Listo, empezamos de cero.", "Done, fresh start."));
     case "CambiarIA": AJ.personalidad = i.id; olvidarCerebro(); guardar(); return R(NU.saludoT(Personalidades.porId(i.id)), true, "cambio_ia");
@@ -362,7 +407,7 @@ async function procesar(texto, alFrase, enRutina = false) {
     case "Resumir": return resumir(p, alFrase);
     case "Clima": return R(await clima(i.dia, i.lluvia), AJ.clima && !!AJ.ciudad);
     case "Juego":
-      if (i.juego === "dato" && i.dato && Juegos.deTema(i.dato) == null && SIS.cerebro.disponible) return charlar(orden !== texto ? orden : texto, p, alFrase);
+      if (i.juego === "dato" && i.dato && Juegos.deTema(i.dato) == null && hayCerebro()) return charlar(orden !== texto ? orden : texto, p, alFrase);
       return R(Juegos.jugar(i.juego, i.dato, p), true, "juego");
     case "Charla": return charlar(orden !== texto ? orden : i.texto, p, alFrase);
   }
@@ -561,7 +606,7 @@ const NOMBRES_IDIOMA = { en: ["inglés", "English"], es: ["español", "Spanish"]
   ja: ["japonés", "Japanese"], zh: ["chino", "Chinese"], ko: ["coreano", "Korean"], ru: ["ruso", "Russian"], ar: ["árabe", "Arabic"] };
 const VOZ_IDIOMA = { en: "en-US", es: "es-US", fr: "fr-FR", pt: "pt-BR", it: "it-IT", de: "de-DE", ja: "ja-JP", zh: "zh-CN", ko: "ko-KR", ru: "ru-RU", ar: "ar-SA" };
 async function traducir(texto, idioma) {
-  if (!SIS.cerebro.disponible) return R(sinCerebro(), false);
+  if (!hayCerebro()) return R(sinCerebro(), false);
   const nom = (NOMBRES_IDIOMA[idioma] || [idioma, idioma])[en() ? 1 : 0];
   const r = await preguntarCerebro(texto, Personalidades.actual(), null,
     "Eres un traductor. Traduce al " + (NOMBRES_IDIOMA[idioma] || [idioma])[0] + " el texto que te den. Responde solo con la traducción, sin comillas ni explicaciones.");
@@ -573,12 +618,20 @@ async function resumir(p, alFrase) {
   const c = await nativo("portapapeles");
   const t = (c && c.texto || "").trim();
   if (t.length < 40) return R(tr("Copia primero un texto (⌘C) y dime «resúmelo».", "Copy some text first (⌘C) and say «summarize it»."), false);
-  if (!SIS.cerebro.disponible) return R(sinCerebro(), false);
+  if (!hayCerebro()) return R(sinCerebro(), false);
   const r = await preguntarCerebro(t.slice(0, 6000), p, alFrase, tr("Resume el texto que te den en 2 o 3 frases cortas, sin inventar nada. Responde en español.", "Summarize the given text in 2 or 3 short sentences, without making anything up."));
   return r.error ? R(tr("No pude resumirlo.", "I couldn't summarize it."), false) : R(r.texto, true, "", { transmitido: !!alFrase });
 }
 function rapida(texto, p) {
   const t = normalizar(texto);
+  if (/^(apaga|desactiva|desconecta|turn off|disable) (el |tu |mi |your |the )?cerebro|^(turn off|disable) (your |the )?brain/.test(t)) {
+    if (cerebroApagado()) return tr("Ya lo tenía apagado: solo hago comandos.", "It was already off: I only do commands.");
+    ponerCerebro(false); return tr("Listo, apagué mi cerebro y liberé la memoria. Sigo haciendo todos mis comandos.", "Done, I turned off my brain and freed the memory. I still do all my commands.");
+  }
+  if (/^(enciende|prende|activa|conecta|turn on|enable) (el |tu |mi |your |the )?cerebro|^(turn on|enable) (your |the )?brain/.test(t)) {
+    ponerCerebro(true);
+    return hayCerebro() ? tr("Listo, cerebro encendido: ya podemos platicar.", "Done, brain on: we can chat now.") : sinCerebro();
+  }
   if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|hi|hello|que tal|que onda)( \w+)?$/.test(t)) return NU.despiertoT(p);
   if (/^(gracias|muchas gracias|thanks|thank you)( \w+)?$/.test(t)) return NU.conNombre(({ pana: tr("¡De nada, chamo!", "No problem, bro!"), ultron: tr("Naturalmente.", "Naturally."), doom: tr("Doom acepta tu gratitud.", "Doom accepts your gratitude."),
     karen: tr("¡Con mucho gusto!", "My pleasure!"), edith: tr("Entendido.", "Acknowledged."), friday: tr("Para eso estoy, jefe.", "Anytime, boss.") })[p.id] || tr("Un placer, señor.", "My pleasure, sir."));
@@ -601,7 +654,7 @@ async function charlar(texto, p, alFrase) {
   if (/^(donde|cual|cuales|que|cuando|quien|como|a que hora|where|what|when|who|which|how)\b/.test(normalizar(texto))) {
     const r = Memoria.buscarRecuerdo(texto); if (r && r[1] >= 2) return R(tr("Me dijiste: " + r[0].texto + ".", "You told me: " + r[0].texto + "."));
   }
-  if (!SIS.cerebro.disponible) { await actualizarSistema(); if (!SIS.cerebro.disponible) return R(sinCerebro(), false, "sin_cerebro"); }
+  if (!hayCerebro()) { await actualizarSistema(); if (!hayCerebro()) return R(sinCerebro(), false, "sin_cerebro_mac"); }
   estado("pensando");
   const r = await preguntarCerebro(texto, p, alFrase);
   if (r.error) {
@@ -705,6 +758,10 @@ window.alNativo = (tipo, d = {}) => {
       break;
     }
     case "oidoPreparando": emitir({ tipo: "aviso", texto: d.texto }); break;
+    case "descarga":
+      if (d.fin) { actualizarSistema().then(() => { emitir({ tipo: "descarga", modulo: d.modulo, fin: true, listo: d.listo, mensaje: d.mensaje }); try { pintarRiel(); } catch (e) {} }); }
+      else emitir({ tipo: "descarga", modulo: d.modulo, progreso: d.total > 0 ? Math.round(d.hecho * 100 / d.total) : -1, mb: Math.round(d.hecho / 1e6) });
+      break;
     case "sistema": Object.assign(SIS, d); emitir({ tipo: "permisos", ...SIS.permisos }); break;
     case "volver": if (window.alVolver) window.alVolver(); actualizarSistema(); break;
   }
@@ -713,17 +770,25 @@ window.alNativo = (tipo, d = {}) => {
 // ══════ El objeto que la interfaz cree que es Android ══════
 function bajar(id) {
   if (id === "oidos") return nativo("pedirPermiso", { cual: "voz" }).then(actualizarSistema).then(() => emitir({ tipo: "descarga", modulo: id, fin: true, listo: SIS.permisos.voz, mensaje: SIS.permisos.voz ? "Listo." : "Falta el permiso." }));
-  if (id.startsWith("cerebro")) { suelto("abrirAjustes", { panel: "apple_intelligence" }); emitir({ tipo: "descarga", modulo: id, fin: true, listo: SIS.cerebro.disponible, mensaje: "Actívalo en Ajustes del Sistema." }); return; }
+  if (id === "cerebro_apple") { suelto("abrirAjustes", { panel: "apple_intelligence" }); emitir({ tipo: "descarga", modulo: id, fin: true, listo: SIS.cerebro.disponible, mensaje: "Actívalo en Ajustes del Sistema." }); return; }
+  if (id.startsWith("cerebro")) {
+    if (!(SIS.locales && SIS.locales.motor)) { emitir({ tipo: "descarga", modulo: id, fin: true, listo: false, mensaje: "Esta versión no trae el motor de cerebros locales." }); return; }
+    AJ.cerebro = id; guardar(); suelto("bajarModelo", { id }); return;
+  }
   if (id === "voz") { suelto("abrirAjustes", { panel: "voces" }); return; }
 }
 window.JarvisNativo = {
   plataforma: "mac",
-  estado: () => JSON.stringify({
-    version: VERSION, plataforma: "mac", bateria: SIS.bateria, ram: SIS.ram, linterna: false,
-    modulos: { oidos: { nombre: "Oídos", detalle: "Reconocimiento de voz de macOS", mb: 0, listo: !!(SIS.permisos.voz && SIS.permisos.microfono), descargando: false },
-               cerebro_apple: { nombre: "Cerebro", detalle: "Apple Intelligence · en tu Mac, sin internet", mb: 0, listo: !!SIS.cerebro.disponible, descargando: false } },
-    permisos: Object.assign({}, SIS.permisos), ajustes: ajustesJson(),
-    cerebro: { archivo: SIS.cerebro.disponible ? "cerebro_apple--apple-intelligence" : "", procesador: "Apple" } }),
+  estado: () => {
+    const modulos = { oidos: { nombre: "Oídos", detalle: "Reconocimiento de voz de macOS", mb: 0, listo: !!(SIS.permisos.voz && SIS.permisos.microfono), descargando: false } };
+    if (SIS.cerebro.disponible || !["intel", "no_compatible", "macos_viejo"].includes(SIS.cerebro.motivo))
+      modulos.cerebro_apple = { nombre: "Cerebro Apple", detalle: "Apple Intelligence · en tu Mac, sin internet", mb: 0, listo: !!SIS.cerebro.disponible, descargando: false };
+    if (SIS.locales && SIS.locales.motor) for (const m of modelosLocales()) modulos[m.id] = { nombre: m.nombre, detalle: m.detalle, mb: m.mb, listo: !!m.listo, descargando: !!m.descargando };
+    const act = cerebroActivo(), intel = SIS.cerebro.motivo === "intel";
+    return JSON.stringify({ version: VERSION, plataforma: "mac", bateria: SIS.bateria, ram: SIS.ram, linterna: false, modulos,
+      permisos: Object.assign({}, SIS.permisos), ajustes: ajustesJson(),
+      cerebro: { archivo: act ? act + "--" + (act === "cerebro_apple" ? "apple-intelligence" : "qwen3") : "", procesador: act === "cerebro_apple" ? "Apple" : act ? (intel ? "procesador" : "Metal") : "" } });
+  },
   voces: () => JSON.stringify((SIS.voces || []).filter(v => v.idioma && v.idioma.slice(0, 2) === AJ.idioma.slice(0, 2)).map(v => ({ nombre: v.id, pais: v.etiqueta, calidad: v.calidad, enLinea: false }))),
   saludar() { decir(NU.saludoT(Personalidades.actual())).then(() => { if (!hablando) estado("reposo"); }); },
   tema() {},
@@ -757,7 +822,12 @@ window.JarvisNativo = {
     if (["personalidad", "palabra", "idioma"].includes(k) && AJ.siempre) suelto("vigilia", { activa: true, palabras: palabrasDespertar(), idioma: AJ.idioma });
     guardar();
   },
-  descargar: bajar, cancelarDescarga() {}, borrar() {}, usarCerebro() {}, importarCerebro() {}, probarVozNeuronal() {},
+  descargar: bajar,
+  cancelarDescarga(id) { suelto("cancelarModelo", { id }); },
+  borrar(id) { if (id === "cerebro_apple" || id === "oidos") return; suelto("borrarModelo", { id }); if (AJ.cerebro === id) AJ.cerebro = "auto";
+    const m = modelosLocales().find(x => x.id === id); if (m) m.listo = false; olvidarCerebro(); guardar(); setTimeout(() => { actualizarSistema(); try { pintarRiel(); } catch (e) {} }, 300); },
+  usarCerebro(id) { AJ.cerebro = id; olvidarCerebro(); guardar(); avisarAjustes(); try { pintarRiel(); } catch (e) {} },
+  importarCerebro() {}, probarVozNeuronal() {},
   notificaciones: () => "[]",
   diario: () => JSON.stringify(Memoria.json()),
   guardarDiario(k, j) { try { const v = JSON.parse(j); if (k === "rutinas") D.rutinas = v; else D[k] = v; guardar(); } catch (e) {} },
@@ -803,7 +873,8 @@ function parcheInterfaz() {
   window.pintarEquipo = function () {
     const e = document.getElementById("txtEquipo"); if (!e) return;
     const est = SIS.cerebro.disponible ? "listo" : ({ apagado: "apagado (actívalo en Ajustes del Sistema)", no_compatible: "no disponible en esta Mac", descargando: "descargándose" })[SIS.cerebro.motivo] || "no disponible";
-    e.textContent = (SIS.modelo ? SIS.modelo + " · " : "") + (SIS.ram ? Math.round(SIS.ram) + " GB de RAM" : "") + (SIS.nucleos ? ", " + SIS.nucleos + " núcleos" : "") + ". Apple Intelligence: " + est + ".";
+    e.textContent = (SIS.modelo ? SIS.modelo + " · " : "") + (SIS.ram ? Math.round(SIS.ram) + " GB de RAM" : "") + (SIS.nucleos ? ", " + SIS.nucleos + " núcleos" : "") +
+      (SIS.cerebro.motivo === "intel" ? ". Apple Intelligence: no existe en Intel" : ". Apple Intelligence: " + est) + ". Cerebro en uso: " + nombreCerebro() + ".";
   };
   window.cargarLegal = async function () {
     if (window.cargarLegal.listo) return;
@@ -826,7 +897,8 @@ function parcheInterfaz() {
   vtxt("#paso2 .cuerpo b", "Permite el reconocimiento de voz"); vtxt("#paso2 .cuerpo span", "macOS convierte tu voz en texto, en tu Mac.");
   const b2 = document.getElementById("bPaso2"); if (b2) b2.textContent = "Permitir";
   vtxt("#paso3 .cuerpo b", 'Cerebro para platicar <small style="color:var(--tenue)">(opcional)</small>');
-  vtxt("#paso3 .cuerpo span", "Usa Apple Intelligence: gratis, sin internet y privado. Si está apagado, actívalo en Ajustes del Sistema.");
+  vtxt("#paso3 .cuerpo span", SIS.cerebro.motivo === "intel" ? "Esta Mac es Intel: Apple Intelligence no existe aquí. Baja el cerebro «rápido» en Panel › Cerebro (unos 400 MB, sin internet) o usa solo los comandos."
+    : "Usa Apple Intelligence: gratis, sin internet y privado. Si está apagado, actívalo en Ajustes del Sistema.");
   const b3 = document.getElementById("bPaso3"); if (b3) b3.textContent = "Abrir ajustes";
   // Permisos de la Mac
   try {
@@ -834,12 +906,28 @@ function parcheInterfaz() {
     PERMISOS.push(["microfono", "Micrófono", "Para escucharte."], ["voz", "Reconocimiento de voz", "Para entender lo que dices."],
       ["notificaciones_app", "Notificaciones", "Para tus recordatorios, temporizadores y alarmas."], ["calendario", "Calendario", "Para «¿qué tengo mañana?» y «agenda dentista el viernes»."]);
   } catch (e) { registro("PERMISOS: " + e); }
-  // Módulos: sin megas ni "Borrar"
+  // Módulos: interruptor para encender o apagar el cerebro; «Borrar» solo en los cerebros locales; lo de macOS dice «incluido»
+  const lista = document.getElementById("listaModulos");
+  if (lista && !document.getElementById("swCerebroMac")) {
+    const f = document.createElement("div"); f.className = "fila2"; f.id = "filaCerebroMac";
+    f.innerHTML = '<div class="txt"><b>Cerebro para platicar</b><span id="txtCerebroMac"></span></div>' +
+      '<button class="interruptor" role="switch" id="swCerebroMac" aria-checked="true" aria-label="Cerebro para platicar"></button>';
+    lista.parentNode.insertBefore(f, lista);
+    f.querySelector("#swCerebroMac").onclick = () => { ponerCerebro(cerebroApagado()); aviso(cerebroApagado() ? "Cerebro apagado: solo comandos." : "Cerebro encendido.", 2500); };
+  }
   const pm = window.pintarModulos;
-  if (pm) window.pintarModulos = function () { pm(); document.querySelectorAll("#listaModulos .fila2").forEach(f => { f.querySelectorAll("[data-borrar]").forEach(esconder);
-    const s = f.querySelector(".txt span"); if (s) s.textContent = s.textContent.replace(/0[\s\u00a0]MB/, "incluido en macOS"); }); };
+  if (pm) window.pintarModulos = function () {
+    pm();
+    document.querySelectorAll("#listaModulos .fila2").forEach(f => {
+      f.querySelectorAll('[data-borrar="cerebro_apple"], [data-borrar="oidos"]').forEach(esconder);
+      const s = f.querySelector(".txt span"); if (s) s.textContent = s.textContent.replace(/(^|·\s)0[\s\u00a0]MB/, "$1incluido en macOS"); });
+    const sw = document.getElementById("swCerebroMac"), tx = document.getElementById("txtCerebroMac");
+    if (sw) sw.setAttribute("aria-checked", String(!cerebroApagado()));
+    if (tx) tx.textContent = cerebroApagado() ? "Apagado: solo comandos (y libera la memoria)."
+      : hayCerebro() ? "Encendido · " + nombreCerebro() + "." : "Encendido, pero falta un cerebro: baja uno aquí abajo.";
+  };
   const rf = window.refrescar;
-  if (rf) window.refrescar = function () { rf(); const c = document.getElementById("lecCerebro"); if (c) c.textContent = SIS.cerebro.disponible ? "APPLE" : "APAGADO";
+  if (rf) window.refrescar = function () { rf(); const c = document.getElementById("lecCerebro"); if (c) { const a = cerebroActivo(); c.textContent = a === "cerebro_apple" ? "APPLE" : a ? "LOCAL" : cerebroApagado() ? "APAGADO" : "COMANDOS"; }
     const v = document.getElementById("version"); if (v) v.textContent = "Jarvis para Mac v" + VERSION.replace(" (Mac)", "") + " · gratis y privado"; };
   // Voces: con su nombre real
   const pv = window.pintarVoces;
@@ -867,6 +955,7 @@ const SECCIONES = {
   tarjetaAyuda: ["#34c759", '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 17h.01"/>'],
   tarjetaVoz: ["#ff2d55", '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'],
   tarjetaPermisos: ["#8e8e93", '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+  tarjetaModulos: ["#30b0c7", '<path d="M12 5.5a3 3 0 0 0-5.2-1.6A3 3 0 0 0 4.5 8a3 3 0 0 0-.6 5 3 3 0 0 0 2.6 4.6A3 3 0 0 0 12 19zM12 5.5a3 3 0 0 1 5.2-1.6A3 3 0 0 1 19.5 8a3 3 0 0 1 .6 5 3 3 0 0 1-2.6 4.6A3 3 0 0 1 12 19"/>'],
 };
 function escritorio() {
   const html = document.documentElement;
@@ -887,6 +976,14 @@ function escritorio() {
   if (nav) {
     const atajos = { pVoz: "⌘1", pChat: "⌘2", pPanel: "⌘," }, nombres = { pVoz: "Voz", pChat: "Chat", pPanel: "Panel" };
     nav.querySelectorAll(".pestana").forEach(b => { const k = document.createElement("kbd"); k.textContent = atajos[b.dataset.ir] || ""; b.appendChild(k); b.title = nombres[b.dataset.ir] || ""; });
+  }
+  // Mac: los Módulos (encender/apagar el cerebro y bajar cerebros locales) tienen su propia sección «Cerebro»
+  const tarjMod = document.getElementById("listaModulos")?.closest(".tarjeta"), saltos = document.getElementById("saltos");
+  if (tarjMod && saltos && !document.getElementById("tarjetaModulos")) {
+    tarjMod.id = "tarjetaModulos";
+    const sm = document.createElement("button"); sm.dataset.salto = "tarjetaModulos"; sm.textContent = "🧠 Cerebro";
+    sm.onclick = () => tarjMod.scrollIntoView({ behavior: "smooth", block: "start" });
+    saltos.insertBefore(sm, saltos.querySelector('[data-salto="tarjetaVoz"]'));
   }
   // Secciones del Panel en la barra lateral
   const caja = riel.querySelector("#rielPanel");
@@ -1039,7 +1136,7 @@ function pintarRiel(modo) {
   const oidosOk = SIS.permisos.voz && SIS.permisos.microfono, b = SIS.bateria;
   if (e) {
     const f = (cls, t, v) => '<div class="f"><i class="' + cls + '"></i>' + t + "<b>" + v + "</b></div>";
-    e.innerHTML = f(SIS.cerebro.disponible ? "bien" : "mal", "Cerebro", SIS.cerebro.disponible ? "Apple Intelligence" : "Apagado") +
+    e.innerHTML = f(hayCerebro() ? "bien" : cerebroApagado() || SIS.cerebro.motivo === "intel" ? "" : "mal", "Cerebro", nombreCerebro()) +
       f(oidosOk ? "bien" : "mal", "Oídos", oidosOk ? (AJ.siempre ? "Siempre atentos" : "Listos") : "Sin permiso") +
       f("", "Voz", nVoz) + (b ? f(b.nivel > 20 || b.cargando ? "bien" : "mal", "Batería", b.nivel + "%" + (b.cargando ? " ⚡" : "")) : "") +
       '<div class="atajo"><kbd>⌥ Espacio</kbd>para hablar</div>';
@@ -1048,11 +1145,11 @@ function pintarRiel(modo) {
   const ponBar = (id, v) => { const x = document.getElementById(id); if (x) x.style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + "%"; };
   ponTxt("dNucleo", (c.codigo || "J-01") + " · " + ({ escuchando: "ESCUCHA", pensando: "PROCESA", hablando: "HABLA", silencio: "SILENCIO" }[modoRiel] || "ESTABLE"));
   ponBar("dNucleoB", { escuchando: .7, pensando: .9, hablando: .8 }[modoRiel] || .35);
-  ponTxt("dCerebro", SIS.cerebro.disponible ? "APPLE · LISTO" : "APAGADO"); ponBar("dCerebroB", SIS.cerebro.disponible ? 1 : .1);
+  ponTxt("dCerebro", cerebroActivo() === "cerebro_apple" ? "APPLE · LISTO" : nombreCerebro().toUpperCase()); ponBar("dCerebroB", hayCerebro() ? 1 : .1);
   ponTxt("dOidos", modoRiel === "escuchando" ? "CAPTANDO" : AJ.siempre ? "VIGILIA" : "⌥ ESPACIO");
   if (b) { ponTxt("dEnergia", b.nivel + "%" + (b.cargando ? " · CARGA" : "")); ponBar("dEnergiaB", b.nivel / 100); } else ponTxt("dEnergia", "CORRIENTE");
   // Widgets (estilo macOS)
-  ponTxt("wCerebro", SIS.cerebro.disponible ? "Apple Intelligence" : "Apagado"); ponBar("wCerebroB", SIS.cerebro.disponible ? 1 : .08);
+  ponTxt("wCerebro", nombreCerebro()); ponBar("wCerebroB", hayCerebro() ? 1 : .08);
   ponTxt("wOidos", !oidosOk ? "Sin permiso" : modoRiel === "escuchando" ? "Escuchando…" : AJ.siempre ? "Siempre atentos" : "⌥ Espacio");
   ponTxt("wVoz", modoRiel === "hablando" ? "Hablando…" : nVoz);
   if (b) { ponTxt("wEnergia", b.nivel + "%" + (b.cargando ? " ⚡" : "")); ponBar("wEnergiaB", b.nivel / 100); } else ponTxt("wEnergia", "Corriente");
@@ -1066,7 +1163,7 @@ function arranque() {
   try { if (!guardado.leer("jarvis_bienvenida", false)) return; } catch (e) {}
   const p = Personalidades.actual(), c = COLORES()[p.id] || {};
   const voz = (SIS.voces || []).find(v => v.id === (AJ.vozPorIA || {})[p.id]);
-  const pasos = [["Revisando oídos", SIS.permisos.voz && SIS.permisos.microfono], ["Enlazando cerebro · Apple Intelligence", SIS.cerebro.disponible],
+  const pasos = [["Revisando oídos", SIS.permisos.voz && SIS.permisos.microfono], [hayCerebro() ? "Enlazando cerebro · " + nombreCerebro() : "Cerebro · " + nombreCerebro(), hayCerebro() || cerebroApagado() || SIS.cerebro.motivo === "intel"],
     ["Calibrando voz" + (voz ? " · " + voz.etiqueta.split(" · ")[0] : ""), true], ["Atajo ⌥ Espacio", true], ["Memoria del día a día", true], ["Todos los sistemas en línea", true]];
   const o = document.createElement("div"); o.id = "arranqueMac";
   o.innerHTML = '<div class="caja"><div class="aros"><i></i><i></i><i></i><b></b></div><h1>' + (c.nombre || p.nombre) + "</h1><ol>" +

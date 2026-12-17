@@ -3,6 +3,7 @@ import Speech
 
 /// Los oídos de Jarvis en la Mac.
 /// Motor principal: SpeechAnalyzer + SpeechTranscriber (macOS 26), el mismo que usan Notas y Notas de Voz.
+/// En macOS 15 (y en las Mac con Intel que se quedaron ahí) usa solo el reconocedor viejo, que necesita el Dictado encendido.
 /// Corre en la Mac y NO depende de que el Dictado o Siri estén encendidos.
 /// Si el idioma no está en ese motor, cae al reconocedor viejo (SFSpeechRecognizer), que sí necesita el Dictado.
 /// Dos modos: "orden" (escucha una frase y termina) y "vigilia" (escucha de fondo hasta oír el nombre de la IA).
@@ -33,8 +34,9 @@ final class Oido {
     var ultimoDiagnostico: [String: Any] { ["bloques": bloques, "enviados": enviados, "nivelMax": Double(nivelMax), "resultados": resultados, "crudos": resultadosCrudos, "rango": cambiosRango, "nivelConvertido": Double(nivelConvMax), "motor": usandoNuevo ? "nuevo" : "viejo"] }
     // Motor nuevo (SpeechAnalyzer)
     private var usandoNuevo = false
-    private var analizador: SpeechAnalyzer?
-    private var entrada: AsyncStream<AnalyzerInput>.Continuation?
+    // (se guardan como cierres, sin los tipos de macOS 26, para que la app abra en macOS 15 e Intel)
+    private var cerrarEntrada: (() -> Void)?
+    private var cancelarAnalizador: (() -> Void)?
     private var tareaResultados: Task<Void, Never>?
     private var finalizado = ""
     private var volatil = ""
@@ -87,7 +89,7 @@ final class Oido {
         guard SFSpeechRecognizer.authorizationStatus() == .authorized else { return "falta el permiso de reconocimiento de voz" }
         intento += 1
         let mio = intento
-        if !sinMotorNuevo.contains(idioma) {
+        if #available(macOS 26.0, *), !sinMotorNuevo.contains(idioma) {
             let e = await arrancarNuevo(idioma: idioma, mio)
             if e == nil { return nil }
             anota("Oído: el motor nuevo no sirvió (\(e!)); pruebo el reconocedor viejo")
@@ -96,7 +98,8 @@ final class Oido {
         return arrancarViejo(idioma: idioma)
     }
 
-    // ══════ Motor nuevo: SpeechAnalyzer ══════
+    // ══════ Motor nuevo: SpeechAnalyzer (macOS 26) ══════
+    @available(macOS 26.0, *)
     @MainActor private func arrancarNuevo(idioma: String, _ mio: Int) async -> String? {
         var loc = localesListos[idioma]
         if loc == nil {
@@ -155,7 +158,9 @@ final class Oido {
             return "el motor de voz no arrancó (\(error.localizedDescription))"
         }
         guard mio == intento, modo != .nada, gen == generacion else { cont.finish(); tareaResultados?.cancel(); await an.cancelAndFinishNow(); return nil }
-        analizador = an; entrada = cont; usandoNuevo = true
+        cerrarEntrada = { cont.finish() }
+        cancelarAnalizador = { Task { await an.cancelAndFinishNow() } }
+        usandoNuevo = true
         let esOrden = modo == .orden
         mic.removeTap(onBus: 0)
         mic.installTap(onBus: 0, bufferSize: 1024, format: fMic) { [weak self] buf, _ in
@@ -175,7 +180,7 @@ final class Oido {
         motor.prepare()
         do { try motor.start() } catch {
             mic.removeTap(onBus: 0)
-            cont.finish(); entrada = nil; analizador = nil
+            cont.finish(); cerrarEntrada = nil; cancelarAnalizador = nil
             tareaResultados?.cancel(); tareaResultados = nil
             await an.cancelAndFinishNow()
             return "no pude usar el micrófono (\(error.localizedDescription))"
@@ -371,9 +376,9 @@ final class Oido {
         if motor.isRunning { motor.stop() }
         motor.inputNode.removeTap(onBus: 0)
         // nuevo
-        entrada?.finish(); entrada = nil
+        cerrarEntrada?(); cerrarEntrada = nil
         tareaResultados?.cancel(); tareaResultados = nil
-        if let a = analizador { analizador = nil; Task { await a.cancelAndFinishNow() } }
+        if let c = cancelarAnalizador { cancelarAnalizador = nil; c() }
         // viejo
         peticion?.endAudio()
         tarea?.cancel()

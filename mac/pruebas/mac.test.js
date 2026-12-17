@@ -44,7 +44,23 @@ const esperar = ms => new Promise(r => setTimeout(r, ms));
   const chequeo = (ok, nombre) => { if (ok) console.log("✓ " + nombre); else { fallas++; console.log("✗ " + nombre); } };
   chequeo(est.ajustes.terminosOk === true && est.ajustes.terminosVersion === 1, "términos aceptados en el estado");
   chequeo(est.ajustes.equipo && est.ajustes.equipo.cerebro === "cerebro_apple", "equipo de la Mac en los ajustes");
-  chequeo(est.modulos.cerebro_apple.nombre === "Cerebro" && !!est.modulos.cerebro_apple.detalle, "módulos con nombre corto y detalle");
+  chequeo(est.modulos.cerebro_apple.nombre === "Cerebro Apple" && !!est.modulos.cerebro_apple.detalle, "módulos con nombre corto y detalle");
+  // Lo nuevo de la 1.2: interruptor del cerebro y cerebros locales (Mac Intel)
+  const ultima = async (orden) => { const a = eventos.length; N.enviar(orden); await esperar(30); return (eventos.slice(a).filter(e => e.tipo === "respuesta").pop() || {}).texto || ""; };
+  let motor = ""; const cerebroOriginal = respuestas.cerebro; respuestas.cerebro = a => { motor = a.motor + "/" + a.preferido; return cerebroOriginal(a); };
+  chequeo(/apagué/.test(await ultima("apaga tu cerebro")), "apagar el cerebro por voz");
+  motor = ""; chequeo(/cerebro apagado/.test(await ultima("¿por qué el mar es salado?")) && motor === "", "con el cerebro apagado solo hace comandos");
+  chequeo(JSON.parse(N.estado()).cerebro.archivo === "", "apagado: ningún cerebro en uso");
+  chequeo(/encendido/.test(await ultima("enciende tu cerebro")), "encender el cerebro por voz");
+  const sistemaOriginal = respuestas.sistema, intel = modelos => () => Object.assign(sistemaOriginal(), { cerebro: { disponible: false, motivo: "intel" }, locales: { motor: true, modelos } });
+  respuestas.sistema = intel([]); sb.alNativo("sistema", respuestas.sistema());
+  chequeo(/Panel › Cerebro/.test(await ultima("¿por qué el mar es salado?")), "Intel sin cerebro local: dice dónde bajarlo");
+  respuestas.sistema = intel([{ id: "cerebro_ligero", nombre: "Cerebro rápido", detalle: "Qwen3 0.6B", mb: 397, ramMinima: 0, listo: true, descargando: false }]); sb.alNativo("sistema", respuestas.sistema());
+  const e2 = JSON.parse(N.estado());
+  chequeo(!e2.modulos.cerebro_apple && e2.modulos.cerebro_ligero && e2.cerebro.archivo.startsWith("cerebro_ligero--") && e2.cerebro.procesador === "procesador", "Intel: módulos con el cerebro local y sin Apple");
+  motor = ""; await ultima("¿por qué el mar es salado?"); chequeo(motor === "local/cerebro_ligero", "Intel: platica con el cerebro local (" + motor + ")");
+  N.borrar("cerebro_ligero"); await esperar(10); chequeo(llamadas.some(l => l.startsWith("borrarModelo")), "borrar un cerebro local");
+  respuestas.sistema = sistemaOriginal; sb.alNativo("sistema", sistemaOriginal()); respuestas.cerebro = cerebroOriginal;   // vuelve a la Mac con Apple Intelligence
   chequeo(sb.Nucleo.Juegos.deTema("el espacio").length > 0 && sb.Nucleo.Juegos.deTema("los volcanes") === null && sb.Nucleo.Juegos.deTema("") === null, "datos curiosos por tema");
   for (let k = 0; k < 6; k++) { const a = eventos.length; N.enviar("dime un dato curioso del espacio"); await esperar(30);
     const r = eventos.slice(a).filter(e => e.tipo === "respuesta").pop();

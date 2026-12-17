@@ -39,6 +39,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     let voz = Voz()
     let oido = Oido()
     let cerebro = CerebroMac()
+    let local = CerebroLocal()      // cerebros Qwen3 con llama.cpp (sirven en Intel y en chip M)
     let avisos = Avisos()
     let calendario = Calendario()
     var cargada = false
@@ -56,6 +57,9 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         oido.alNivel = { [weak self] v in self?.evento("nivel", ["v": Double(v)]) }
         oido.alDespertar = { [weak self] resto in self?.mostrar(); self?.evento("despertar", ["resto": resto]) }
         oido.alPreparando = { [weak self] t in self?.evento("oidoPreparando", ["texto": t]) }
+        local.alProgreso = { [weak self] id, hecho, total in
+            self?.evento("descarga", ["modulo": id, "hecho": hecho, "total": total])
+        }
         voz.alEmpezar = { [weak self] in self?.oido.pausar(true) }
         voz.alTerminar = { [weak self] in self?.oido.pausar(false) }
         alPulsarAtajo = { [weak self] in self?.mostrar(); self?.evento("atajo", [:]) }
@@ -231,10 +235,18 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         case "vigilia": oido.vigilia(activa: a.si("activa"), palabras: a.lista("palabras"), idioma: a.texto("idioma", "es-US")); return [:]
         case "cerebro":
             let pid = a.entero("id") ?? 0
-            return await cerebro.responder(texto: a.texto("texto"), sistema: a.texto("sistema"), clave: a.texto("clave"), reiniciar: a.si("nueva")) { [weak self] parcial in
-                self?.evento("cerebro", ["id": pid, "texto": parcial])
+            let alParcial: (String) -> Void = { [weak self] parcial in self?.evento("cerebro", ["id": pid, "texto": parcial]) }
+            if a.texto("motor") == "local" {
+                return await local.responder(texto: a.texto("texto"), sistema: a.texto("sistema"), clave: a.texto("clave"), reiniciar: a.si("nueva"),
+                                             maxTokens: a.entero("tokens") ?? 320, preferido: a.texto("preferido"), alParcial: alParcial)
             }
-        case "cerebroOlvidar": cerebro.olvidar(); return [:]
+            return await cerebro.responder(texto: a.texto("texto"), sistema: a.texto("sistema"), clave: a.texto("clave"), reiniciar: a.si("nueva"), alParcial: alParcial)
+        case "cerebroOlvidar": cerebro.olvidar(); local.olvidar(); return [:]
+        case "cerebroSoltar": local.soltarSiNoSeUsa(); return [:]          // al apagar el cerebro, libera la memoria
+        case "modelos": return local.estado()
+        case "bajarModelo": local.bajar(a.texto("id")) { [weak self] id, ok, msj in self?.evento("descarga", ["modulo": id, "fin": true, "listo": ok, "mensaje": msj]) }; return [:]
+        case "cancelarModelo": local.cancelar(a.texto("id")); return [:]
+        case "borrarModelo": local.borrar(a.texto("id")); return [:]
         case "abrirApp": return Sistema.abrirApp(a.texto("nombre"))
         case "abrirURL": return Sistema.abrirURL(a.texto("url"))
         case "volumen": return Sistema.volumen(a)
@@ -268,6 +280,7 @@ final class Delegado: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                          "voz": SFSpeechRecognizer.authorizationStatus() == .authorized,
                          "notificaciones_app": false, "calendario": calendario.permitido()],
             "cerebro": ["disponible": disp, "motivo": motivo],
+            "locales": local.estado(),
             "voces": Voz.lista(),
             "ram": Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824,
             "nucleos": ProcessInfo.processInfo.activeProcessorCount,
